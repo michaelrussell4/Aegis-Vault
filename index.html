@@ -1,0 +1,3704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AEGIS VAULT // 1993 Raycaster Engine</title>
+<style>
+  * { box-sizing: border-box; user-select: none; }
+  body {
+    margin: 0;
+    background-color: #06080e;
+    color: #00ffcc;
+    font-family: 'Courier New', Courier, monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    overflow: hidden;
+  }
+  #game-container {
+    position: relative;
+    border: 4px solid #243042;
+    box-shadow: 0 0 40px rgba(0, 255, 204, 0.22);
+    background: #000;
+  }
+  canvas#screen {
+    display: block;
+    width: 960px;
+    height: 600px;
+    image-rendering: pixelated;
+    cursor: crosshair;
+  }
+  #hud {
+    width: 960px;
+    height: 94px;
+    background: linear-gradient(180deg, #182332 0%, #0d141e 50%, #06090e 100%);
+    border: 4px solid #233144;
+    border-top: none;
+    box-shadow: inset 0 2px 8px rgba(0,0,0,0.8), 0 0 20px rgba(0,255,204,0.12);
+    display: grid;
+    grid-template-columns: 0.85fr 1.45fr 1.25fr 1.35fr 1.05fr 1fr;
+    align-items: center;
+    padding: 0 16px;
+    font-weight: bold;
+    user-select: none;
+  }
+  .hud-hearts-row {
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 5px;
+    width: 100%;
+    padding: 0 2px;
+    margin-bottom: 4px;
+    font-size: 14px;
+    line-height: 1;
+  }
+  .heart-pip {
+    display: inline-block;
+    transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.2s;
+    filter: drop-shadow(0 0 4px rgba(255, 42, 95, 0.65));
+  }
+  .heart-full {
+    transform: scale(1.0);
+  }
+  .heart-half {
+    transform: scale(0.95);
+    filter: drop-shadow(0 0 3px rgba(255, 130, 160, 0.6));
+  }
+  .heart-empty {
+    opacity: 0.28;
+    filter: grayscale(1);
+    transform: scale(0.85);
+  }
+  .heart-pulse {
+    animation: heartThrob 0.55s infinite alternate ease-in-out;
+  }
+  @keyframes heartThrob {
+    0% { transform: scale(1.0); filter: drop-shadow(0 0 3px #ff1744); }
+    100% { transform: scale(1.3); filter: drop-shadow(0 0 10px #ff0055); }
+  }
+  .hud-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    border-right: 2px solid #233144;
+    height: 100%;
+    justify-content: center;
+    padding: 0 10px;
+    box-sizing: border-box;
+  }
+  .hud-box:last-child { border-right: none; }
+  .hud-label {
+    font-size: 10px;
+    color: #78909c;
+    letter-spacing: 1.5px;
+    margin-bottom: 2px;
+    text-transform: uppercase;
+  }
+  .hud-val {
+    font-size: 22px;
+    color: #00ffcc;
+    text-shadow: 0 0 8px rgba(0,255,204,0.6);
+    line-height: 1.1;
+  }
+  .hud-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 0 4px;
+    margin-bottom: 3px;
+  }
+  .hud-icon {
+    font-size: 13px;
+    margin-right: 4px;
+    filter: drop-shadow(0 0 4px rgba(0,255,204,0.5));
+  }
+  .hud-val-sub {
+    font-size: 14px;
+    color: #00ffcc;
+    text-shadow: 0 0 6px rgba(0,255,204,0.5);
+    font-weight: 900;
+  }
+  .hud-gauge-outer {
+    width: 100%;
+    height: 16px;
+    background: #080c12;
+    border: 1.5px solid #28374a;
+    border-radius: 3px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: inset 0 2px 5px rgba(0,0,0,0.85);
+  }
+  .hud-gauge-fill {
+    height: 100%;
+    width: 100%;
+    transition: width 0.15s ease-out, background 0.25s;
+    border-radius: 1px;
+  }
+  .hp-healthy {
+    background: linear-gradient(90deg, #00b0ff 0%, #00e676 100%);
+    box-shadow: 0 0 10px rgba(0,230,118,0.7);
+  }
+  .hp-warning {
+    background: linear-gradient(90deg, #ff9100 0%, #ffd700 100%);
+    box-shadow: 0 0 10px rgba(255,215,0,0.7);
+  }
+  .hp-danger {
+    background: linear-gradient(90deg, #d50000 0%, #ff1744 100%);
+    box-shadow: 0 0 12px rgba(255,23,68,0.9);
+    animation: pulseDanger 0.6s infinite alternate;
+  }
+  @keyframes pulseDanger {
+    0% { opacity: 0.6; filter: brightness(0.9); }
+    100% { opacity: 1.0; filter: brightness(1.4); }
+  }
+  .ammo-fill {
+    background: linear-gradient(90deg, #0088cc 0%, #00e5ff 100%);
+    box-shadow: 0 0 10px rgba(0,229,255,0.7);
+  }
+  .hud-gauge-pips {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    display: flex;
+    justify-content: space-evenly;
+    pointer-events: none;
+  }
+  .hud-gauge-pips span {
+    width: 1.5px;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.45);
+    border-right: 1px solid rgba(255, 255, 255, 0.15);
+  }
+  .hud-weap-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 2px;
+  }
+  .weap-key-pip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    background: #00ffcc;
+    color: #080a0f;
+    font-size: 13px;
+    font-weight: 900;
+    border-radius: 3px;
+    box-shadow: 0 0 8px rgba(0,255,204,0.6);
+  }
+  .hud-weap-name {
+    font-size: 14px;
+    color: #e0f2f1;
+    letter-spacing: 0.5px;
+    text-shadow: 0 0 6px rgba(0,255,204,0.4);
+  }
+  #key-list { display: flex; gap: 8px; font-size: 12px; margin-top: 2px; }
+  .key-badge { padding: 3px 8px; border-radius: 3px; background: #0c1219; color: #37474f; border: 1.5px solid #263238; font-size: 11px; letter-spacing: 1px; }
+  .key-gold { background: #332b00; color: #ffd700; border-color: #ffd700; text-shadow: 0 0 8px #ffd700; box-shadow: 0 0 8px rgba(255,215,0,0.35); }
+  .key-cyan { background: #002b33; color: #00e5ff; border-color: #00e5ff; text-shadow: 0 0 8px #00e5ff; box-shadow: 0 0 8px rgba(0,229,255,0.35); }
+  .radar-status-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 1px;
+  }
+  .radar-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #ff1744;
+    box-shadow: 0 0 10px #ff1744;
+    animation: radarPing 1.2s infinite ease-in-out;
+  }
+  @keyframes radarPing {
+    0% { transform: scale(0.85); opacity: 0.5; }
+    50% { transform: scale(1.25); opacity: 1.0; }
+    100% { transform: scale(0.85); opacity: 0.5; }
+  }
+  .radar-subtext {
+    font-size: 10px;
+    color: #90a4ae;
+    letter-spacing: 1px;
+  }
+  #overlay {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(6, 8, 14, 0.94);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 24px;
+    z-index: 10;
+  }
+  #overlay h1 { font-size: 40px; margin: 0 0 10px 0; color: #00ffcc; letter-spacing: 4px; text-shadow: 0 0 14px #00ffcc; }
+  #overlay p { color: #b0bec5; max-width: 580px; line-height: 1.55; margin: 8px 0; font-size: 14px; }
+  .controls-grid {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 6px 24px;
+    text-align: left;
+    background: #10151f;
+    padding: 12px 22px;
+    border: 1px solid #243042;
+    margin: 14px 0;
+    font-size: 13px;
+  }
+  .controls-grid span:nth-child(odd) { color: #ffd700; font-weight: bold; }
+  .btn {
+    margin-top: 14px;
+    padding: 12px 34px;
+    background: #00ffcc;
+    color: #080a0f;
+    font-family: inherit;
+    font-size: 17px;
+    font-weight: bold;
+    border: none;
+    cursor: pointer;
+    letter-spacing: 2px;
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+  .btn:hover { transform: scale(1.04); box-shadow: 0 0 16px #00ffcc; }
+  #msg-banner {
+    position: absolute;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0, 0, 0, 0.85);
+    border: 1px solid #00ffcc;
+    padding: 6px 20px;
+    font-size: 15px;
+    color: #fff;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.25s;
+    letter-spacing: 1px;
+    z-index: 5;
+  }
+</style>
+</head>
+<body>
+
+<div id="game-container">
+  <canvas id="screen" width="320" height="200"></canvas>
+  <div id="msg-banner">SYSTEM INITIALIZED</div>
+  <div id="overlay">
+    <h1 id="overlay-title">AEGIS VAULT</h1>
+    <p id="overlay-desc">Subterranean facility automatons have gone rogue across 20 tactical security sectors. Infiltrate the vault, use tactical corner cover, evade enemy projectile fire, collect security clearance keys, and deactivate the Apex Overlord.</p>
+    <div class="controls-grid">
+      <span>W / S or Up / Down</span><span>Move Forward / Back</span>
+      <span>A / D</span><span>Strafe Left / Right (Wall Peeking)</span>
+      <span>Left / Right Arrows or Mouse</span><span>Aim / Look</span>
+      <span>Space or Left Click</span><span>Fire Weapon (Gunfire Alerts Nearby Foes)</span>
+      <span>E</span><span>Interact / Open Sliding Doors / Switch</span>
+      <span>1 / 2 / 3 or Mouse Wheel</span><span>Switch Weapon (Blaster / Scatter / Plasma)</span>
+      <span>M</span><span>Toggle Background Music</span>
+    </div>
+    <button class="btn" id="start-btn">INITIALIZE SIMULATION</button>
+  </div>
+</div>
+
+<div id="hud">
+  <div class="hud-box hud-sector">
+    <div class="hud-label">SECTOR</div>
+    <div class="hud-val" id="hud-level">01/20</div>
+  </div>
+  <div class="hud-box hud-health">
+    <div class="hud-label-row">
+      <span class="hud-icon">🛡️</span>
+      <span class="hud-label">SHIELD MATRIX</span>
+      <span class="hud-val-sub" id="hud-hp">100%</span>
+    </div>
+    <div id="hud-hearts" class="hud-hearts-row">
+      <span class="heart-pip heart-full">❤️</span><span class="heart-pip heart-full">❤️</span><span class="heart-pip heart-full">❤️</span><span class="heart-pip heart-full">❤️</span><span class="heart-pip heart-full">❤️</span>
+    </div>
+    <div class="hud-gauge-outer">
+      <div id="hud-hp-bar" class="hud-gauge-fill hp-healthy" style="width: 100%;"></div>
+      <div class="hud-gauge-pips">
+        <span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span>
+      </div>
+    </div>
+  </div>
+  <div class="hud-box hud-ammo">
+    <div class="hud-label-row">
+      <span class="hud-icon">⚡</span>
+      <span class="hud-label">EMP CELLS</span>
+      <span class="hud-val-sub" id="hud-ammo">50</span>
+    </div>
+    <div class="hud-gauge-outer">
+      <div id="hud-ammo-bar" class="hud-gauge-fill ammo-fill" style="width: 50%;"></div>
+      <div class="hud-gauge-pips">
+        <span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span>
+      </div>
+    </div>
+  </div>
+  <div class="hud-box hud-weapon">
+    <div class="hud-label">ACTIVE WEAPON</div>
+    <div class="hud-weap-row">
+      <span class="weap-key-pip" id="weap-pip">1</span>
+      <span class="hud-weap-name" id="hud-weap">PULSE BLASTER</span>
+    </div>
+  </div>
+  <div class="hud-box hud-keys">
+    <div class="hud-label">CLEARANCE KEYS</div>
+    <div id="key-list">
+      <span id="key-g" class="key-badge">GOLD</span>
+      <span id="key-c" class="key-badge">CYAN</span>
+    </div>
+  </div>
+  <div class="hud-box hud-radar">
+    <div class="hud-label">THREAT RADAR</div>
+    <div class="radar-status-row">
+      <span class="radar-dot"></span>
+      <span class="hud-val" id="hud-enemies">0</span>
+      <span class="radar-subtext">ROGUES</span>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+// ============================================================================
+// 1. ENGINE CONSTANTS & MULTI-LEVEL DEFINITIONS (3 DISTINCT SECTORS)
+// ============================================================================
+const SCREEN_W = 320;
+const SCREEN_H = 200;
+const TEX_SIZE = 64;
+const MAP_SIZE = 24;
+
+// Tile Legend:
+// 0: Empty, 1:Hull Wall, 2:Brick Wall, 3:Hazard Stripe, 4:Standard Door
+// 5:Gold Locked Door, 6:Cyan Locked Door, 7:Secret Push-Wall, 8:Exit Switch, 9:Pillar
+const LEVELS = [
+  {
+    "name": "SECTOR 01: PERIMETER VAULT INFILTRATION",
+    "start": { "x": 2.5, "y": 2.5, "dirX": 0, "dirY": 1, "planeX": -0.66, "planeY": 0 },
+    "map": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 4, 1, 1, 1, 0, 0, 0, 0, 1, 4, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 1, 1, 1, 5, 1, 1, 0, 0, 9, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 7, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 1, 1, 4, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 9, 0, 0, 4, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 9, 0, 9, 0, 0, 6, 0, 0, 0, 0, 8, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "entities": [
+      {"x": 2.5, "y": 17.5, "type": "keyGold", "sprite": "keyGold", "active": true},
+      {"x": 15.5, "y": 20.5, "type": "keyCyan", "sprite": "keyCyan", "active": true},
+      {"x": 2.5, "y": 9.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 2.5, "y": 8.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 2.5, "y": 3.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 3.5, "y": 7.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 14.5, "y": 8.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 11.5, "y": 20.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 3.5, "y": 8.5, "type": "enemy", "sprite": "drone", "hp": 67, "speed": 2.2, "cooldown": 0.5, "active": true},
+      {"x": 2.5, "y": 15.5, "type": "enemy", "sprite": "guard", "hp": 113, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 11.5, "y": 7.5, "type": "enemy", "sprite": "guard", "hp": 113, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 14.5, "y": 7.5, "type": "enemy", "sprite": "crawler", "hp": 46, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 12.5, "y": 19.5, "type": "enemy", "sprite": "guard", "hp": 113, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 20.5, "y": 17.5, "type": "turret", "sprite": "turret", "hp": 93, "cooldown": 0.55, "active": true}
+    ]
+  },
+  {
+    "name": "SECTOR 02: LOGISTICS & CARGO BAY",
+    "start": { "x": 2.5, "y": 2.5, "dirX": 1, "dirY": 0, "planeX": 0, "planeY": 0.66 },
+    "map": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 9, 0, 0, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 4, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 1, 1, 0, 0, 2, 2, 2, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 0, 2, 2, 2, 0, 0, 5, 0, 0, 0, 0, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 0, 2, 2, 2, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 4, 1, 1, 1, 1, 1, 1, 6, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 9, 0, 9, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 9, 0, 0, 4, 0, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 8, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "entities": [
+      {"x": 2.5, "y": 17.5, "type": "keyGold", "sprite": "keyGold", "active": true},
+      {"x": 19.5, "y": 4.5, "type": "keyCyan", "sprite": "keyCyan", "active": true},
+      {"x": 2.5, "y": 8.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 3.5, "y": 8.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 4.5, "y": 2.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 8.5, "y": 2.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 12.5, "y": 18.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 16.5, "y": 5.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 16.5, "y": 18.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 9.5, "y": 2.5, "type": "enemy", "sprite": "drone", "hp": 69, "speed": 2.2, "cooldown": 0.5, "active": true},
+      {"x": 8.5, "y": 11.5, "type": "enemy", "sprite": "guard", "hp": 117, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 12.5, "y": 11.5, "type": "enemy", "sprite": "crawler", "hp": 48, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 3.5, "y": 19.5, "type": "enemy", "sprite": "guard", "hp": 117, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 16.5, "y": 10.5, "type": "enemy", "sprite": "guard", "hp": 117, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 16.5, "y": 4.5, "type": "enemy", "sprite": "enforcer", "hp": 171, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 19.5, "y": 18.5, "type": "turret", "sprite": "turret", "hp": 96, "cooldown": 0.55, "active": true}
+    ]
+  },
+  {
+    "name": "SECTOR 03: AUTOMATED SECURITY STATION",
+    "start": { "x": 2.5, "y": 2.5, "dirX": 0, "dirY": 1, "planeX": -0.66, "planeY": 0 },
+    "map": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 8, 2, 2, 2, 2, 2, 1],
+      [1, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 1],
+      [1, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 1],
+      [1, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 9, 0, 0, 0, 0, 2, 2, 1],
+      [1, 2, 2, 4, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 1],
+      [1, 2, 2, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 1],
+      [1, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 6, 2, 2, 2, 2, 2, 2, 2, 1],
+      [1, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 1],
+      [1, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 1],
+      [1, 2, 2, 7, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 9, 0, 0, 0, 0, 2, 2, 2, 2, 1],
+      [1, 2, 2, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 1],
+      [1, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2, 0, 0, 0, 0, 9, 0, 0, 2, 2, 2, 2, 1],
+      [1, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 1],
+      [1, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 1],
+      [1, 0, 0, 0, 0, 0, 2, 0, 2, 2, 2, 2, 2, 2, 2, 4, 2, 2, 2, 2, 2, 2, 2, 1],
+      [1, 0, 0, 0, 0, 0, 2, 0, 2, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2, 2, 2, 2, 1],
+      [1, 0, 0, 9, 0, 0, 4, 0, 2, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2, 2, 2, 2, 1],
+      [1, 0, 0, 0, 0, 0, 2, 0, 2, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2, 2, 2, 2, 1],
+      [1, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 1],
+      [1, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 1],
+      [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 1],
+      [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "entities": [
+      {"x": 2.5, "y": 19.5, "type": "keyGold", "sprite": "keyGold", "active": true},
+      {"x": 19.5, "y": 20.5, "type": "keyCyan", "sprite": "keyCyan", "active": true},
+      {"x": 2.5, "y": 8.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 2.5, "y": 9.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 2.5, "y": 3.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 5.5, "y": 11.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 13.5, "y": 13.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 19.5, "y": 19.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 3.5, "y": 8.5, "type": "enemy", "sprite": "drone", "hp": 71, "speed": 2.2, "cooldown": 0.5, "active": true},
+      {"x": 7.5, "y": 14.5, "type": "enemy", "sprite": "crawler", "hp": 49, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 2.5, "y": 16.5, "type": "enemy", "sprite": "guard", "hp": 121, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 13.5, "y": 10.5, "type": "enemy", "sprite": "guard", "hp": 121, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 17.5, "y": 10.5, "type": "turret", "sprite": "turret", "hp": 99, "cooldown": 0.55, "active": true},
+      {"x": 16.5, "y": 20.5, "type": "enemy", "sprite": "guard", "hp": 121, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 14.5, "y": 4.5, "type": "enemy", "sprite": "enforcer", "hp": 176, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 18.5, "y": 4.5, "type": "enemy", "sprite": "guard", "hp": 121, "speed": 1.5, "cooldown": 0.5, "active": true}
+    ]
+  },
+  {
+    "name": "SECTOR 04: MAINTENANCE CONDUITS",
+    "start": { "x": 2.5, "y": 2.5, "dirX": 1, "dirY": 0, "planeX": 0, "planeY": 0.66 },
+    "map": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 0, 0, 0, 0, 3, 3, 0, 0, 0, 0, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 0, 0, 0, 0, 3, 3, 0, 0, 0, 0, 3, 3, 3, 0, 0, 0, 9, 0, 0, 0, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 7, 3, 0, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 0, 3, 0, 3, 3, 3, 3, 3, 4, 3, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 6, 3, 3, 3, 3, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 0, 0, 9, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 9, 0, 0, 0, 3, 3, 1],
+      [1, 0, 0, 0, 9, 0, 0, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 8, 3, 1],
+      [1, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "entities": [
+      {"x": 2.5, "y": 20.5, "type": "keyGold", "sprite": "keyGold", "active": true},
+      {"x": 19.5, "y": 3.5, "type": "keyCyan", "sprite": "keyCyan", "active": true},
+      {"x": 8.5, "y": 4.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 9.5, "y": 4.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 3.5, "y": 2.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 7.5, "y": 2.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 3.5, "y": 11.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 15.5, "y": 4.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 18.5, "y": 17.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 8.5, "y": 2.5, "type": "enemy", "sprite": "crawler", "hp": 51, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 6.5, "y": 8.5, "type": "enemy", "sprite": "bombBot", "hp": 45, "speed": 3.3, "cooldown": 0.2, "active": true},
+      {"x": 3.5, "y": 13.5, "type": "enemy", "sprite": "drone", "hp": 74, "speed": 2.2, "cooldown": 0.5, "active": true},
+      {"x": 4.5, "y": 17.5, "type": "enemy", "sprite": "guard", "hp": 125, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 14.5, "y": 8.5, "type": "enemy", "sprite": "guard", "hp": 125, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 16.5, "y": 11.5, "type": "enemy", "sprite": "crawler", "hp": 51, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 18.5, "y": 4.5, "type": "turret", "sprite": "turret", "hp": 102, "cooldown": 0.55, "active": true},
+      {"x": 16.5, "y": 18.5, "type": "enemy", "sprite": "enforcer", "hp": 182, "speed": 1.25, "cooldown": 0.65, "active": true}
+    ]
+  },
+  {
+    "name": "SECTOR 05: SUBLEVEL 01 COMMAND SANCTUM",
+    "start": { "x": 11.5, "y": 20.5, "dirX": 0, "dirY": -1, "planeX": 0.66, "planeY": 0 },
+    "map": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 8, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 0, 9, 0, 0, 0, 0, 9, 0, 0, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 0, 9, 0, 0, 0, 0, 9, 0, 0, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 6, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 7, 1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 4, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 4, 1, 1, 1, 1, 1],
+      [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 4, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 0, 0, 9, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 9, 0, 0, 1, 1, 1],
+      [1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "entities": [
+      {"x": 3.5, "y": 20.5, "type": "keyGold", "sprite": "keyGold", "active": true},
+      {"x": 19.5, "y": 20.5, "type": "keyCyan", "sprite": "keyCyan", "active": true},
+      {"x": 12.5, "y": 3.5, "type": "boss", "sprite": "boss", "hp": 445, "maxHp": 445, "speed": 1.3, "cooldown": 0.45, "active": true},
+      {"x": 11.5, "y": 15.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 12.5, "y": 15.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 10.5, "y": 20.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 8.5, "y": 13.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 14.5, "y": 13.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 17.5, "y": 20.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 10.5, "y": 2.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 13.5, "y": 2.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 8.5, "y": 13.5, "type": "enemy", "sprite": "drone", "hp": 76, "speed": 2.2, "cooldown": 0.5, "active": true},
+      {"x": 14.5, "y": 13.5, "type": "enemy", "sprite": "crawler", "hp": 52, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 3.5, "y": 18.5, "type": "enemy", "sprite": "guard", "hp": 129, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 10.5, "y": 10.5, "type": "enemy", "sprite": "enforcer", "hp": 188, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 18.5, "y": 18.5, "type": "enemy", "sprite": "guard", "hp": 129, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 8.5, "y": 2.5, "type": "turret", "sprite": "turret", "hp": 105, "cooldown": 0.55, "active": true},
+      {"x": 15.5, "y": 2.5, "type": "turret", "sprite": "turret", "hp": 105, "cooldown": 0.55, "active": true}
+    ]
+  },
+  {
+    "name": "SECTOR 06: COOLANT PROCESSING FACILITY",
+    "start": { "x": 19.5, "y": 2.5, "dirX": -1, "dirY": 0, "planeX": 0, "planeY": -0.66 },
+    "map": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 2, 1],
+      [1, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 2, 1],
+      [1, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 0, 2, 0, 0, 0, 2, 2, 0, 0, 0, 0, 2, 1],
+      [1, 8, 0, 9, 0, 0, 0, 6, 0, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 0, 0, 2, 1],
+      [1, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 0, 2, 2, 7, 2, 2, 2, 2, 2, 2, 2, 2, 1],
+      [1, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 0, 2, 2, 0, 2, 2, 2, 2, 2, 2, 2, 2, 1],
+      [1, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1],
+      [1, 2, 2, 2, 2, 2, 2, 2, 0, 0, 2, 4, 2, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 1],
+      [1, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1],
+      [1, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 9, 0, 0, 5, 0, 0, 0, 0, 2, 2, 2, 2, 1],
+      [1, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 0, 2, 2, 2, 2, 1],
+      [1, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 0, 2, 2, 2, 2, 1],
+      [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 4, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2, 1],
+      [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2, 1],
+      [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2, 1],
+      [1, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 0, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 1],
+      [1, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 0, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 1],
+      [1, 0, 0, 9, 0, 0, 2, 2, 2, 2, 2, 0, 2, 2, 2, 0, 0, 0, 9, 0, 0, 0, 2, 1],
+      [1, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 1],
+      [1, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 1],
+      [1, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 1],
+      [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "entities": [
+      {"x": 2.5, "y": 20.5, "type": "keyGold", "sprite": "keyGold", "active": true},
+      {"x": 19.5, "y": 20.5, "type": "keyCyan", "sprite": "keyCyan", "active": true},
+      {"x": 19.5, "y": 3.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 13.5, "y": 2.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 11.5, "y": 11.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 3.5, "y": 19.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 17.5, "y": 18.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 14.5, "y": 4.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 14.5, "y": 3.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 14.5, "y": 2.5, "type": "enemy", "sprite": "drone", "hp": 78, "speed": 2.2, "cooldown": 0.5, "active": true},
+      {"x": 10.5, "y": 9.5, "type": "enemy", "sprite": "crawler", "hp": 54, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 8.5, "y": 19.5, "type": "enemy", "sprite": "guard", "hp": 133, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 3.5, "y": 17.5, "type": "enemy", "sprite": "guard", "hp": 133, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 16.5, "y": 10.5, "type": "enemy", "sprite": "crawler", "hp": 54, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 17.5, "y": 19.5, "type": "enemy", "sprite": "enforcer", "hp": 193, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 3.5, "y": 3.5, "type": "turret", "sprite": "turret", "hp": 108, "cooldown": 0.55, "active": true}
+    ]
+  },
+  {
+    "name": "SECTOR 07: TURBINE GENERATOR ARRAY",
+    "start": { "x": 2.5, "y": 2.5, "dirX": 0, "dirY": 1, "planeX": -0.66, "planeY": 0 },
+    "map": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 9, 0, 0, 0, 0, 8, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 0, 3, 4, 3, 0, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 3, 3, 0, 3, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 0, 3, 3, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 6, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 0, 0, 7, 0, 0, 0, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 3, 3, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 1, 1, 1, 0, 0, 3, 3, 1],
+      [1, 3, 3, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 1, 1, 1, 0, 0, 3, 3, 1],
+      [1, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 1, 1, 1, 0, 0, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 4, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 0, 0, 9, 0, 0, 4, 0, 0, 0, 0, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 9, 0, 0, 0, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "entities": [
+      {"x": 2.5, "y": 17.5, "type": "keyGold", "sprite": "keyGold", "active": true},
+      {"x": 19.5, "y": 19.5, "type": "keyCyan", "sprite": "keyCyan", "active": true},
+      {"x": 3.5, "y": 3.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 3.5, "y": 8.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 8.5, "y": 11.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 3.5, "y": 19.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 15.5, "y": 11.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 18.5, "y": 20.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 6.5, "y": 7.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 3.5, "y": 9.5, "type": "enemy", "sprite": "drone", "hp": 80, "speed": 2.2, "cooldown": 0.5, "active": true},
+      {"x": 7.5, "y": 11.5, "type": "enemy", "sprite": "guard", "hp": 136, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 3.5, "y": 17.5, "type": "enemy", "sprite": "crawler", "hp": 56, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 15.5, "y": 9.5, "type": "enemy", "sprite": "guard", "hp": 136, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 19.5, "y": 10.5, "type": "enemy", "sprite": "crawler", "hp": 56, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 18.5, "y": 18.5, "type": "enemy", "sprite": "enforcer", "hp": 199, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 15.5, "y": 3.5, "type": "turret", "sprite": "turret", "hp": 112, "cooldown": 0.55, "active": true},
+      {"x": 19.5, "y": 3.5, "type": "enemy", "sprite": "guard", "hp": 136, "speed": 1.5, "cooldown": 0.5, "active": true}
+    ]
+  },
+  {
+    "name": "SECTOR 08: HIGH-VOLTAGE TRANSFORMER SUBSTATION",
+    "start": { "x": 2.5, "y": 20.5, "dirX": 0, "dirY": -1, "planeX": 0.66, "planeY": 0 },
+    "map": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 8, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 9, 0, 0, 4, 0, 0, 0, 0, 1, 1, 0, 0, 0, 9, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 1, 1, 1, 6, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 7, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 9, 0, 0, 0, 0, 1, 1, 1, 1],
+      [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 9, 0, 0, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 4, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 1, 4, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "entities": [
+      {"x": 2.5, "y": 3.5, "type": "keyGold", "sprite": "keyGold", "active": true},
+      {"x": 19.5, "y": 20.5, "type": "keyCyan", "sprite": "keyCyan", "active": true},
+      {"x": 2.5, "y": 19.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 3.5, "y": 14.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 7.5, "y": 11.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 3.5, "y": 5.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 15.5, "y": 11.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 17.5, "y": 20.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 7.5, "y": 7.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 3.5, "y": 13.5, "type": "enemy", "sprite": "drone", "hp": 83, "speed": 2.2, "cooldown": 0.5, "active": true},
+      {"x": 6.5, "y": 11.5, "type": "enemy", "sprite": "crawler", "hp": 57, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 2.5, "y": 4.5, "type": "enemy", "sprite": "guard", "hp": 140, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 14.5, "y": 10.5, "type": "enemy", "sprite": "guard", "hp": 140, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 18.5, "y": 11.5, "type": "turret", "sprite": "turret", "hp": 115, "cooldown": 0.55, "active": true},
+      {"x": 17.5, "y": 19.5, "type": "enemy", "sprite": "enforcer", "hp": 204, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 14.5, "y": 3.5, "type": "enemy", "sprite": "enforcer", "hp": 204, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 18.5, "y": 3.5, "type": "enemy", "sprite": "bombBot", "hp": 51, "speed": 3.3, "cooldown": 0.2, "active": true}
+    ]
+  },
+  {
+    "name": "SECTOR 09: HAZARDOUS WASTE RECLAMATION",
+    "start": { "x": 19.5, "y": 19.5, "dirX": -1, "dirY": 0, "planeX": 0, "planeY": -0.66 },
+    "map": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1],
+      [1, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1],
+      [1, 0, 0, 9, 0, 0, 0, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 9, 0, 9, 0, 0, 0, 3, 1],
+      [1, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 8, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 5, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 7, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 0, 0, 0, 0, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 0, 3, 3, 0, 0, 0, 0, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 0, 3, 3, 0, 0, 0, 0, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 0, 0, 3, 4, 3, 0, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 3, 1],
+      [1, 0, 0, 9, 0, 0, 0, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 3, 1],
+      [1, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 3, 1],
+      [1, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 3, 1],
+      [1, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "entities": [
+      {"x": 2.5, "y": 20.5, "type": "keyGold", "sprite": "keyGold", "active": true},
+      {"x": 2.5, "y": 3.5, "type": "keyCyan", "sprite": "keyCyan", "active": true},
+      {"x": 19.5, "y": 18.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 14.5, "y": 19.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 7.5, "y": 12.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 4.5, "y": 19.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 2.5, "y": 5.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 15.5, "y": 13.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 16.5, "y": 13.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 13.5, "y": 19.5, "type": "enemy", "sprite": "drone", "hp": 85, "speed": 2.2, "cooldown": 0.5, "active": true},
+      {"x": 8.5, "y": 12.5, "type": "enemy", "sprite": "bombBot", "hp": 52, "speed": 3.3, "cooldown": 0.2, "active": true},
+      {"x": 3.5, "y": 17.5, "type": "enemy", "sprite": "guard", "hp": 144, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 11.5, "y": 9.5, "type": "enemy", "sprite": "crawler", "hp": 59, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 3.5, "y": 5.5, "type": "enemy", "sprite": "guard", "hp": 144, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 15.5, "y": 4.5, "type": "turret", "sprite": "turret", "hp": 118, "cooldown": 0.55, "active": true},
+      {"x": 18.5, "y": 7.5, "type": "enemy", "sprite": "enforcer", "hp": 210, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 19.5, "y": 4.5, "type": "enemy", "sprite": "bombBot", "hp": 52, "speed": 3.3, "cooldown": 0.2, "active": true}
+    ]
+  },
+  {
+    "name": "SECTOR 10: PRIMARY REACTOR CORE",
+    "start": { "x": 3.5, "y": 2.5, "dirX": 0, "dirY": 1, "planeX": -0.66, "planeY": 0 },
+    "map": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 8, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 0, 0, 9, 0, 0, 0, 0, 9, 0, 0, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 4, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 0, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 0, 3, 3, 3, 3, 0, 0, 9, 0, 0, 0, 0, 9, 0, 0, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 0, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 0, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 6, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 0, 3, 0, 0, 0, 3, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 0, 3, 0, 0, 0, 7, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 0, 3, 0, 0, 0, 3, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 3, 0, 3, 3, 3, 3, 3, 0, 3, 3, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 3, 0, 3, 3, 3, 3, 3, 0, 3, 3, 3, 0, 0, 0, 0, 3, 3, 1],
+      [1, 0, 0, 9, 0, 0, 4, 0, 3, 3, 3, 3, 3, 0, 3, 0, 4, 0, 9, 0, 0, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 3, 0, 3, 3, 3, 3, 3, 0, 3, 3, 3, 0, 0, 0, 0, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 3, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "entities": [
+      {"x": 2.5, "y": 17.5, "type": "keyGold", "sprite": "keyGold", "active": true},
+      {"x": 19.5, "y": 17.5, "type": "keyCyan", "sprite": "keyCyan", "active": true},
+      {"x": 13.5, "y": 5.5, "type": "boss", "sprite": "boss", "hp": 570, "maxHp": 570, "speed": 1.3, "cooldown": 0.45, "active": true},
+      {"x": 10.5, "y": 14.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 10.5, "y": 15.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 2.5, "y": 2.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 3.5, "y": 8.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 12.5, "y": 20.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 17.5, "y": 18.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 11.5, "y": 3.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 14.5, "y": 3.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 3.5, "y": 7.5, "type": "enemy", "sprite": "drone", "hp": 87, "speed": 2.2, "cooldown": 0.5, "active": true},
+      {"x": 7.5, "y": 13.5, "type": "enemy", "sprite": "crawler", "hp": 60, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 2.5, "y": 18.5, "type": "enemy", "sprite": "guard", "hp": 148, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 13.5, "y": 20.5, "type": "enemy", "sprite": "guard", "hp": 148, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 18.5, "y": 19.5, "type": "enemy", "sprite": "enforcer", "hp": 216, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 9.5, "y": 4.5, "type": "turret", "sprite": "turret", "hp": 121, "cooldown": 0.55, "active": true},
+      {"x": 16.5, "y": 4.5, "type": "turret", "sprite": "turret", "hp": 121, "cooldown": 0.55, "active": true}
+    ]
+  },
+  {
+    "name": "SECTOR 11: CYBERNETICS PROVING GROUNDS",
+    "start": { "x": 2.5, "y": 2.5, "dirX": 1, "dirY": 0, "planeX": 0, "planeY": 0.66 },
+    "map": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 9, 0, 0, 0, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 7, 1, 1, 0, 1, 1, 1, 1, 1, 4, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 6, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 4, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 9, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 9, 0, 0, 0, 8, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "entities": [
+      {"x": 2.5, "y": 20.5, "type": "keyGold", "sprite": "keyGold", "active": true},
+      {"x": 19.5, "y": 3.5, "type": "keyCyan", "sprite": "keyCyan", "active": true},
+      {"x": 8.5, "y": 5.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 9.5, "y": 5.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 3.5, "y": 2.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 7.5, "y": 2.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 3.5, "y": 12.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 15.5, "y": 4.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 18.5, "y": 17.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 8.5, "y": 2.5, "type": "enemy", "sprite": "drone", "hp": 90, "speed": 2.2, "cooldown": 0.5, "active": true},
+      {"x": 7.5, "y": 9.5, "type": "enemy", "sprite": "guard", "hp": 152, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 3.5, "y": 13.5, "type": "enemy", "sprite": "crawler", "hp": 62, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 3.5, "y": 17.5, "type": "enemy", "sprite": "guard", "hp": 152, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 14.5, "y": 9.5, "type": "enemy", "sprite": "guard", "hp": 152, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 17.5, "y": 11.5, "type": "enemy", "sprite": "crawler", "hp": 62, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 18.5, "y": 4.5, "type": "turret", "sprite": "turret", "hp": 124, "cooldown": 0.55, "active": true},
+      {"x": 16.5, "y": 17.5, "type": "enemy", "sprite": "enforcer", "hp": 221, "speed": 1.25, "cooldown": 0.65, "active": true}
+    ]
+  },
+  {
+    "name": "SECTOR 12: CRYO-STASIS STORAGE VAULTS",
+    "start": { "x": 2.5, "y": 2.5, "dirX": 0, "dirY": 1, "planeX": -0.66, "planeY": 0 },
+    "map": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 2, 1],
+      [1, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 2, 1],
+      [1, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 9, 0, 0, 0, 8, 2, 1],
+      [1, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 2, 1],
+      [1, 0, 2, 4, 2, 0, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 2, 1],
+      [1, 2, 2, 0, 2, 2, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2, 2, 1],
+      [1, 2, 2, 0, 0, 7, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 6, 2, 2, 2, 2, 2, 1],
+      [1, 2, 2, 0, 2, 2, 0, 0, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 2, 1],
+      [1, 2, 2, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 2, 1],
+      [1, 2, 2, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 9, 0, 9, 0, 0, 2, 2, 1],
+      [1, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 1],
+      [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 2, 1],
+      [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 2, 1],
+      [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2, 2, 2, 4, 2, 2, 2, 2, 2, 1],
+      [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2, 2, 1],
+      [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2, 2, 1],
+      [1, 0, 0, 0, 0, 0, 2, 2, 2, 2, 0, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 2, 1],
+      [1, 0, 0, 0, 0, 0, 2, 2, 2, 2, 0, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 2, 1],
+      [1, 0, 0, 9, 0, 0, 4, 0, 0, 0, 0, 2, 2, 2, 0, 0, 0, 9, 0, 0, 0, 2, 2, 1],
+      [1, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 2, 1],
+      [1, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 2, 1],
+      [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "entities": [
+      {"x": 2.5, "y": 18.5, "type": "keyGold", "sprite": "keyGold", "active": true},
+      {"x": 19.5, "y": 19.5, "type": "keyCyan", "sprite": "keyCyan", "active": true},
+      {"x": 6.5, "y": 7.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 6.5, "y": 8.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 3.5, "y": 3.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 3.5, "y": 8.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 7.5, "y": 11.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 3.5, "y": 20.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 15.5, "y": 11.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 18.5, "y": 18.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 3.5, "y": 8.5, "type": "enemy", "sprite": "drone", "hp": 92, "speed": 2.2, "cooldown": 0.5, "active": true},
+      {"x": 8.5, "y": 11.5, "type": "enemy", "sprite": "crawler", "hp": 63, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 3.5, "y": 18.5, "type": "enemy", "sprite": "guard", "hp": 156, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 15.5, "y": 9.5, "type": "enemy", "sprite": "guard", "hp": 156, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 19.5, "y": 9.5, "type": "enemy", "sprite": "crawler", "hp": 63, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 18.5, "y": 18.5, "type": "enemy", "sprite": "enforcer", "hp": 227, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 15.5, "y": 3.5, "type": "turret", "sprite": "turret", "hp": 127, "cooldown": 0.55, "active": true},
+      {"x": 19.5, "y": 3.5, "type": "enemy", "sprite": "enforcer", "hp": 227, "speed": 1.25, "cooldown": 0.65, "active": true}
+    ]
+  },
+  {
+    "name": "SECTOR 13: AUTOMATON AI NEURAL HUB",
+    "start": { "x": 2.5, "y": 19.5, "dirX": 0, "dirY": -1, "planeX": 0.66, "planeY": 0 },
+    "map": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 8, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 9, 0, 0, 4, 0, 0, 0, 0, 1, 1, 0, 0, 0, 9, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 1, 1, 1, 6, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 7, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 9, 0, 0, 0, 0, 1, 1, 1, 1],
+      [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 9, 0, 0, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 4, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 1, 4, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "entities": [
+      {"x": 2.5, "y": 3.5, "type": "keyGold", "sprite": "keyGold", "active": true},
+      {"x": 19.5, "y": 20.5, "type": "keyCyan", "sprite": "keyCyan", "active": true},
+      {"x": 2.5, "y": 19.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 3.5, "y": 14.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 7.5, "y": 11.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 3.5, "y": 5.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 15.5, "y": 11.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 17.5, "y": 20.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 7.5, "y": 7.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 3.5, "y": 13.5, "type": "enemy", "sprite": "drone", "hp": 94, "speed": 2.2, "cooldown": 0.5, "active": true},
+      {"x": 6.5, "y": 11.5, "type": "enemy", "sprite": "crawler", "hp": 65, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 2.5, "y": 4.5, "type": "enemy", "sprite": "guard", "hp": 160, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 14.5, "y": 10.5, "type": "enemy", "sprite": "guard", "hp": 160, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 18.5, "y": 11.5, "type": "turret", "sprite": "turret", "hp": 130, "cooldown": 0.55, "active": true},
+      {"x": 17.5, "y": 19.5, "type": "enemy", "sprite": "enforcer", "hp": 232, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 14.5, "y": 3.5, "type": "enemy", "sprite": "enforcer", "hp": 232, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 18.5, "y": 3.5, "type": "enemy", "sprite": "bombBot", "hp": 58, "speed": 3.3, "cooldown": 0.2, "active": true}
+    ]
+  },
+  {
+    "name": "SECTOR 14: ADVANCED PROTOTYPE FOUNDRY",
+    "start": { "x": 19.5, "y": 19.5, "dirX": -1, "dirY": 0, "planeX": 0, "planeY": -0.66 },
+    "map": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1],
+      [1, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1],
+      [1, 0, 0, 9, 0, 0, 0, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 9, 0, 9, 0, 0, 0, 3, 1],
+      [1, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 8, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 5, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 7, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 0, 0, 0, 0, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 0, 3, 3, 0, 0, 0, 0, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 0, 3, 3, 0, 0, 0, 0, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 0, 0, 3, 4, 3, 0, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 3, 1],
+      [1, 0, 0, 9, 0, 0, 0, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 3, 1],
+      [1, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 3, 1],
+      [1, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 3, 1],
+      [1, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "entities": [
+      {"x": 2.5, "y": 20.5, "type": "keyGold", "sprite": "keyGold", "active": true},
+      {"x": 2.5, "y": 3.5, "type": "keyCyan", "sprite": "keyCyan", "active": true},
+      {"x": 19.5, "y": 18.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 14.5, "y": 19.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 7.5, "y": 12.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 4.5, "y": 19.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 2.5, "y": 5.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 15.5, "y": 13.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 16.5, "y": 13.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 13.5, "y": 19.5, "type": "enemy", "sprite": "drone", "hp": 96, "speed": 2.2, "cooldown": 0.5, "active": true},
+      {"x": 8.5, "y": 12.5, "type": "enemy", "sprite": "bombBot", "hp": 59, "speed": 3.3, "cooldown": 0.2, "active": true},
+      {"x": 3.5, "y": 17.5, "type": "enemy", "sprite": "guard", "hp": 163, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 11.5, "y": 9.5, "type": "enemy", "sprite": "crawler", "hp": 67, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 3.5, "y": 5.5, "type": "enemy", "sprite": "guard", "hp": 163, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 15.5, "y": 4.5, "type": "turret", "sprite": "turret", "hp": 134, "cooldown": 0.55, "active": true},
+      {"x": 18.5, "y": 7.5, "type": "enemy", "sprite": "enforcer", "hp": 238, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 19.5, "y": 4.5, "type": "enemy", "sprite": "bombBot", "hp": 59, "speed": 3.3, "cooldown": 0.2, "active": true}
+    ]
+  },
+  {
+    "name": "SECTOR 15: CENTRAL DATA NEXUS",
+    "start": { "x": 11.5, "y": 20.5, "dirX": 0, "dirY": -1, "planeX": 0.66, "planeY": 0 },
+    "map": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 8, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 0, 9, 0, 0, 0, 0, 9, 0, 0, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 0, 9, 0, 0, 0, 0, 9, 0, 0, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 6, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 7, 1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 4, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 4, 1, 1, 1, 1, 1],
+      [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 4, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 0, 0, 9, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 9, 0, 0, 1, 1, 1],
+      [1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "entities": [
+      {"x": 3.5, "y": 20.5, "type": "keyGold", "sprite": "keyGold", "active": true},
+      {"x": 19.5, "y": 20.5, "type": "keyCyan", "sprite": "keyCyan", "active": true},
+      {"x": 12.5, "y": 3.5, "type": "boss", "sprite": "boss", "hp": 695, "maxHp": 695, "speed": 1.3, "cooldown": 0.45, "active": true},
+      {"x": 11.5, "y": 15.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 12.5, "y": 15.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 10.5, "y": 20.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 8.5, "y": 13.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 14.5, "y": 13.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 17.5, "y": 20.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 10.5, "y": 2.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 13.5, "y": 2.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 8.5, "y": 13.5, "type": "enemy", "sprite": "drone", "hp": 99, "speed": 2.2, "cooldown": 0.5, "active": true},
+      {"x": 14.5, "y": 13.5, "type": "enemy", "sprite": "crawler", "hp": 68, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 3.5, "y": 18.5, "type": "enemy", "sprite": "guard", "hp": 167, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 10.5, "y": 10.5, "type": "enemy", "sprite": "enforcer", "hp": 244, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 18.5, "y": 18.5, "type": "enemy", "sprite": "guard", "hp": 167, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 8.5, "y": 2.5, "type": "turret", "sprite": "turret", "hp": 137, "cooldown": 0.55, "active": true},
+      {"x": 15.5, "y": 2.5, "type": "turret", "sprite": "turret", "hp": 137, "cooldown": 0.55, "active": true}
+    ]
+  },
+  {
+    "name": "SECTOR 16: OUTER BASTION PERIMETER",
+    "start": { "x": 2.5, "y": 2.5, "dirX": 1, "dirY": 0, "planeX": 0, "planeY": 0.66 },
+    "map": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 9, 0, 0, 0, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 7, 1, 1, 0, 1, 1, 1, 1, 1, 4, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 6, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 4, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 9, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 9, 0, 0, 0, 8, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "entities": [
+      {"x": 2.5, "y": 20.5, "type": "keyGold", "sprite": "keyGold", "active": true},
+      {"x": 19.5, "y": 3.5, "type": "keyCyan", "sprite": "keyCyan", "active": true},
+      {"x": 8.5, "y": 5.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 9.5, "y": 5.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 3.5, "y": 2.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 7.5, "y": 2.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 3.5, "y": 12.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 15.5, "y": 4.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 18.5, "y": 17.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 8.5, "y": 2.5, "type": "enemy", "sprite": "guard", "hp": 171, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 7.5, "y": 9.5, "type": "enemy", "sprite": "enforcer", "hp": 249, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 3.5, "y": 13.5, "type": "enemy", "sprite": "crawler", "hp": 70, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 3.5, "y": 17.5, "type": "enemy", "sprite": "guard", "hp": 171, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 14.5, "y": 9.5, "type": "enemy", "sprite": "guard", "hp": 171, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 17.5, "y": 11.5, "type": "enemy", "sprite": "crawler", "hp": 70, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 18.5, "y": 4.5, "type": "turret", "sprite": "turret", "hp": 140, "cooldown": 0.55, "active": true},
+      {"x": 16.5, "y": 17.5, "type": "enemy", "sprite": "enforcer", "hp": 249, "speed": 1.25, "cooldown": 0.65, "active": true}
+    ]
+  },
+  {
+    "name": "SECTOR 17: BLACK-SITE ARMORY & SILOS",
+    "start": { "x": 2.5, "y": 2.5, "dirX": 0, "dirY": 1, "planeX": -0.66, "planeY": 0 },
+    "map": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 9, 0, 0, 0, 8, 3, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 0, 3, 4, 3, 0, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 3, 3, 0, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 0, 0, 7, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 6, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 0, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 3, 3, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 3, 3, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 9, 0, 9, 0, 0, 3, 3, 1],
+      [1, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 4, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 0, 0, 9, 0, 0, 4, 0, 0, 0, 0, 3, 3, 3, 0, 0, 0, 9, 0, 0, 0, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "entities": [
+      {"x": 2.5, "y": 18.5, "type": "keyGold", "sprite": "keyGold", "active": true},
+      {"x": 19.5, "y": 19.5, "type": "keyCyan", "sprite": "keyCyan", "active": true},
+      {"x": 6.5, "y": 7.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 6.5, "y": 8.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 3.5, "y": 3.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 3.5, "y": 8.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 7.5, "y": 11.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 3.5, "y": 20.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 15.5, "y": 11.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 18.5, "y": 18.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 3.5, "y": 8.5, "type": "enemy", "sprite": "bombBot", "hp": 63, "speed": 3.3, "cooldown": 0.2, "active": true},
+      {"x": 8.5, "y": 11.5, "type": "enemy", "sprite": "crawler", "hp": 71, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 3.5, "y": 18.5, "type": "enemy", "sprite": "enforcer", "hp": 255, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 15.5, "y": 9.5, "type": "enemy", "sprite": "guard", "hp": 175, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 19.5, "y": 9.5, "type": "enemy", "sprite": "crawler", "hp": 71, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 18.5, "y": 18.5, "type": "enemy", "sprite": "enforcer", "hp": 255, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 15.5, "y": 3.5, "type": "turret", "sprite": "turret", "hp": 143, "cooldown": 0.55, "active": true},
+      {"x": 19.5, "y": 3.5, "type": "enemy", "sprite": "enforcer", "hp": 255, "speed": 1.25, "cooldown": 0.65, "active": true}
+    ]
+  },
+  {
+    "name": "SECTOR 18: WAR-MACHINE ASSEMBLY HANGAR",
+    "start": { "x": 2.5, "y": 19.5, "dirX": 0, "dirY": -1, "planeX": 0.66, "planeY": 0 },
+    "map": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 8, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 9, 0, 0, 4, 0, 0, 0, 0, 1, 1, 0, 0, 0, 9, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 1, 1, 1, 6, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 7, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 9, 0, 0, 0, 0, 1, 1, 1, 1],
+      [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 9, 0, 0, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 4, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 1, 4, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "entities": [
+      {"x": 2.5, "y": 3.5, "type": "keyGold", "sprite": "keyGold", "active": true},
+      {"x": 19.5, "y": 20.5, "type": "keyCyan", "sprite": "keyCyan", "active": true},
+      {"x": 2.5, "y": 19.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 3.5, "y": 14.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 7.5, "y": 11.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 3.5, "y": 5.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 15.5, "y": 11.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 17.5, "y": 20.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 7.5, "y": 7.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 3.5, "y": 13.5, "type": "enemy", "sprite": "enforcer", "hp": 260, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 6.5, "y": 11.5, "type": "enemy", "sprite": "crawler", "hp": 73, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 2.5, "y": 4.5, "type": "enemy", "sprite": "guard", "hp": 179, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 14.5, "y": 10.5, "type": "enemy", "sprite": "guard", "hp": 179, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 18.5, "y": 11.5, "type": "turret", "sprite": "turret", "hp": 146, "cooldown": 0.55, "active": true},
+      {"x": 17.5, "y": 19.5, "type": "enemy", "sprite": "enforcer", "hp": 260, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 14.5, "y": 3.5, "type": "enemy", "sprite": "enforcer", "hp": 260, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 18.5, "y": 3.5, "type": "enemy", "sprite": "bombBot", "hp": 65, "speed": 3.3, "cooldown": 0.2, "active": true}
+    ]
+  },
+  {
+    "name": "SECTOR 19: THE GAUNTLET CORRIDOR",
+    "start": { "x": 19.5, "y": 19.5, "dirX": -1, "dirY": 0, "planeX": 0, "planeY": -0.66 },
+    "map": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1],
+      [1, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1],
+      [1, 0, 0, 9, 0, 0, 0, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 9, 0, 9, 0, 0, 0, 3, 1],
+      [1, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 8, 1],
+      [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 5, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 7, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 0, 0, 0, 0, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 0, 3, 3, 0, 0, 0, 0, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 0, 3, 3, 0, 0, 0, 0, 3, 3, 3, 3, 3, 1],
+      [1, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 0, 0, 3, 4, 3, 0, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 3, 1],
+      [1, 0, 0, 9, 0, 0, 0, 3, 3, 3, 3, 0, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 3, 1],
+      [1, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 3, 1],
+      [1, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 3, 1],
+      [1, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 3, 1],
+      [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "entities": [
+      {"x": 2.5, "y": 20.5, "type": "keyGold", "sprite": "keyGold", "active": true},
+      {"x": 2.5, "y": 3.5, "type": "keyCyan", "sprite": "keyCyan", "active": true},
+      {"x": 19.5, "y": 18.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 14.5, "y": 19.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 7.5, "y": 12.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 4.5, "y": 19.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 2.5, "y": 5.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 15.5, "y": 13.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 16.5, "y": 13.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 13.5, "y": 19.5, "type": "enemy", "sprite": "enforcer", "hp": 266, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 8.5, "y": 12.5, "type": "enemy", "sprite": "bombBot", "hp": 66, "speed": 3.3, "cooldown": 0.2, "active": true},
+      {"x": 3.5, "y": 17.5, "type": "enemy", "sprite": "guard", "hp": 183, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 11.5, "y": 9.5, "type": "enemy", "sprite": "crawler", "hp": 74, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 3.5, "y": 5.5, "type": "enemy", "sprite": "enforcer", "hp": 266, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 15.5, "y": 4.5, "type": "turret", "sprite": "turret", "hp": 149, "cooldown": 0.55, "active": true},
+      {"x": 18.5, "y": 7.5, "type": "enemy", "sprite": "enforcer", "hp": 266, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 19.5, "y": 4.5, "type": "enemy", "sprite": "bombBot", "hp": 66, "speed": 3.3, "cooldown": 0.2, "active": true}
+    ]
+  },
+  {
+    "name": "SECTOR 20: APEX OVERLORD THRONE SANCTUM",
+    "start": { "x": 11.5, "y": 20.5, "dirX": 0, "dirY": -1, "planeX": 0.66, "planeY": 0 },
+    "map": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 8, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 0, 9, 0, 0, 0, 0, 9, 0, 0, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 0, 9, 0, 0, 0, 0, 9, 0, 0, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 6, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 7, 1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 4, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 4, 1, 1, 1, 1, 1],
+      [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 4, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 0, 0, 9, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 9, 0, 0, 1, 1, 1],
+      [1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "entities": [
+      {"x": 3.5, "y": 20.5, "type": "keyGold", "sprite": "keyGold", "active": true},
+      {"x": 19.5, "y": 20.5, "type": "keyCyan", "sprite": "keyCyan", "active": true},
+      {"x": 12.5, "y": 3.5, "type": "boss", "sprite": "boss", "hp": 820, "maxHp": 820, "speed": 1.3, "cooldown": 0.45, "active": true},
+      {"x": 11.5, "y": 15.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 12.5, "y": 15.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 10.5, "y": 20.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 8.5, "y": 13.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 14.5, "y": 13.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 17.5, "y": 20.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 10.5, "y": 2.5, "type": "ammo", "sprite": "ammo", "active": true},
+      {"x": 13.5, "y": 2.5, "type": "medkit", "sprite": "medkit", "active": true},
+      {"x": 8.5, "y": 13.5, "type": "enemy", "sprite": "enforcer", "hp": 272, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 14.5, "y": 13.5, "type": "enemy", "sprite": "crawler", "hp": 76, "speed": 3.0, "cooldown": 0.35, "active": true},
+      {"x": 3.5, "y": 18.5, "type": "enemy", "sprite": "guard", "hp": 187, "speed": 1.5, "cooldown": 0.5, "active": true},
+      {"x": 10.5, "y": 10.5, "type": "enemy", "sprite": "enforcer", "hp": 272, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 18.5, "y": 18.5, "type": "enemy", "sprite": "enforcer", "hp": 272, "speed": 1.25, "cooldown": 0.65, "active": true},
+      {"x": 8.5, "y": 2.5, "type": "turret", "sprite": "turret", "hp": 153, "cooldown": 0.55, "active": true},
+      {"x": 15.5, "y": 2.5, "type": "turret", "sprite": "turret", "hp": 153, "cooldown": 0.55, "active": true}
+    ]
+  }
+];
+
+// ============================================================================
+// 2. WEB AUDIO SYNTHESIZER & ENERGETIC 90S RETRO MUSIC ENGINE
+// ============================================================================
+class SoundSystem {
+  constructor() {
+    this.ctx = null;
+    this.musicTimer = null;
+    this.musicStep = 0;
+    this.musicGain = null;
+    this.sfxGain = null;
+    this.currentSector = 0;
+    this.musicEnabled = true;
+  }
+
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AudioCtx();
+    }
+    this.resume();
+    if (!this.musicGain && this.ctx) {
+      this.musicGain = this.ctx.createGain();
+      this.musicGain.gain.setValueAtTime(0.38, this.ctx.currentTime);
+      this.musicGain.connect(this.ctx.destination);
+    }
+    if (!this.sfxGain && this.ctx) {
+      this.sfxGain = this.ctx.createGain();
+      this.sfxGain.gain.setValueAtTime(0.42, this.ctx.currentTime);
+      this.sfxGain.connect(this.ctx.destination);
+    }
+  }
+
+  resume() {
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
+  toggleMusic() {
+    this.musicEnabled = !this.musicEnabled;
+    if (this.musicGain && this.ctx) {
+      this.musicGain.gain.setValueAtTime(this.musicEnabled ? 0.38 : 0.0, this.ctx.currentTime);
+    }
+    const audioElem = document.getElementById('bgm-player');
+    if (audioElem && this.isPlayingCustom) {
+      if (this.musicEnabled) {
+        audioElem.play().catch(() => {});
+      } else {
+        audioElem.pause();
+      }
+    }
+    return this.musicEnabled;
+  }
+
+  startMusic(sector = 0) {
+    this.init();
+    this.resume();
+    this.currentSector = Math.floor(sector / 5); // 4 Quadrant Themes
+    if (this.musicTimer) clearInterval(this.musicTimer);
+
+    // Check if custom music file is present
+    const audioElem = document.getElementById('bgm-player');
+    if (audioElem && !this.customMusicFailed) {
+      audioElem.volume = 0.45;
+      const playPromise = audioElem.play();
+      if (playPromise !== undefined) {
+        playPromise.then(() => {
+          this.isPlayingCustom = true;
+          return;
+        }).catch(() => {
+          this.customMusicFailed = true;
+          this.startSynthMusic();
+        });
+        return;
+      }
+    }
+    this.startSynthMusic();
+  }
+
+  startSynthMusic() {
+    this.musicStep = 0;
+    const stepTime = this.currentSector === 3 ? 98 : (this.currentSector === 2 ? 115 : 128);
+    this.musicTimer = setInterval(() => {
+      this.playMusicStep();
+      this.musicStep = (this.musicStep + 1) % 32;
+    }, stepTime);
+  }
+
+  stopMusic() {
+    if (this.musicTimer) {
+      clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+    const audioElem = document.getElementById('bgm-player');
+    if (audioElem && this.isPlayingCustom) {
+      audioElem.pause();
+    }
+  }
+
+  playMusicStep() {
+    if (!this.ctx || !this.musicEnabled || !this.musicGain) return;
+    this.resume();
+    if (this.ctx.state !== 'running') return;
+
+    const now = this.ctx.currentTime;
+    const step = this.musicStep;
+    const quad = Math.min(3, this.currentSector || 0);
+
+    // 1. PUNCHY INDUSTRIAL DRUM MACHINE
+    const isKick = (quad === 3)
+      ? (step % 4 === 0 || step % 8 === 6)
+      : (step % 8 === 0 || step % 16 === 10);
+
+    if (isKick) {
+      const kOsc = this.ctx.createOscillator();
+      const kGain = this.ctx.createGain();
+      kOsc.type = 'sine';
+      kOsc.frequency.setValueAtTime(130, now);
+      kOsc.frequency.exponentialRampToValueAtTime(32, now + 0.12);
+      kGain.gain.setValueAtTime(0.42, now);
+      kGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      kOsc.connect(kGain);
+      kGain.connect(this.musicGain);
+      kOsc.start(now);
+      kOsc.stop(now + 0.12);
+    }
+
+    if (step % 8 === 4) {
+      const bSize = (this.ctx.sampleRate * 0.08) | 0;
+      const bBuf = this.ctx.createBuffer(1, bSize, this.ctx.sampleRate);
+      const data = bBuf.getChannelData(0);
+      for (let i = 0; i < bSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bSize * 0.28));
+      }
+      const sNoise = this.ctx.createBufferSource();
+      sNoise.buffer = bBuf;
+      const sFilt = this.ctx.createBiquadFilter();
+      sFilt.type = 'highpass';
+      sFilt.frequency.setValueAtTime(750, now);
+      const sGain = this.ctx.createGain();
+      sGain.gain.setValueAtTime(0.24, now);
+      sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      sNoise.connect(sFilt);
+      sFilt.connect(sGain);
+      sGain.connect(this.musicGain);
+      sNoise.start(now);
+    }
+
+    if (step % 2 === 0) {
+      const bSize = (this.ctx.sampleRate * 0.02) | 0;
+      const bBuf = this.ctx.createBuffer(1, bSize, this.ctx.sampleRate);
+      const data = bBuf.getChannelData(0);
+      for (let i = 0; i < bSize; i++) data[i] = (Math.random() * 2 - 1);
+      const hSource = this.ctx.createBufferSource();
+      hSource.buffer = bBuf;
+      const hGain = this.ctx.createGain();
+      hGain.gain.setValueAtTime(step % 4 === 2 ? 0.10 : 0.05, now);
+      hSource.connect(hGain);
+      hGain.connect(this.musicGain);
+      hSource.start(now);
+    }
+
+    // 2. DEEP ANALOG-FILTERED CYBER SYNTH BASSLINE
+    const bassRiffs = [
+      [
+        73.42, 0, 73.42, 0, 87.31, 0, 73.42, 0,
+        98.00, 0, 87.31, 0, 65.41, 0, 87.31, 0,
+        73.42, 73.42, 0, 73.42, 87.31, 0, 98.00, 0,
+        110.0, 0, 98.00, 87.31, 73.42, 65.41, 87.31, 0
+      ],
+      [
+        87.31, 87.31, 0, 87.31, 103.83, 0, 87.31, 0,
+        116.54, 0, 103.83, 87.31, 77.78, 0, 103.83, 0,
+        87.31, 0, 87.31, 103.83, 116.54, 0, 130.81, 0,
+        116.54, 103.83, 87.31, 77.78, 65.41, 77.78, 87.31, 0
+      ],
+      [
+        65.41, 0, 65.41, 77.78, 0, 65.41, 0, 98.00,
+        0, 87.31, 0, 77.78, 65.41, 0, 77.78, 0,
+        65.41, 65.41, 0, 98.00, 0, 110.00, 0, 98.00,
+        87.31, 0, 77.78, 65.41, 58.27, 0, 65.41, 0
+      ],
+      [
+        82.41, 82.41, 82.41, 0, 98.00, 82.41, 110.00, 0,
+        123.47, 0, 110.00, 98.00, 82.41, 73.42, 98.00, 82.41,
+        82.41, 82.41, 98.00, 82.41, 123.47, 110.00, 146.83, 0,
+        130.81, 123.47, 110.00, 98.00, 82.41, 73.42, 65.41, 73.42
+      ]
+    ];
+
+    const bFreq = bassRiffs[quad][step];
+    if (bFreq > 0) {
+      const bOsc = this.ctx.createOscillator();
+      const bFilter = this.ctx.createBiquadFilter();
+      const bGain = this.ctx.createGain();
+
+      bOsc.type = 'sawtooth';
+      bOsc.frequency.setValueAtTime(bFreq, now);
+
+      bFilter.type = 'lowpass';
+      bFilter.frequency.setValueAtTime(bFreq * 3.4, now);
+      bFilter.frequency.exponentialRampToValueAtTime(bFreq * 1.05, now + 0.16);
+      bFilter.Q.setValueAtTime(4.0, now);
+
+      bGain.gain.setValueAtTime(0.28, now);
+      bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+
+      bOsc.connect(bFilter);
+      bFilter.connect(bGain);
+      bGain.connect(this.musicGain);
+
+      bOsc.start(now);
+      bOsc.stop(now + 0.17);
+    }
+
+    // 3. DARK SUSPENSEFUL AMBIENT SYNTH PAD
+    if (step === 0 || step === 16) {
+      const padFreqs = quad === 3 ? [164.81, 196.00] : (quad === 2 ? [130.81, 155.56] : [146.83, 174.61]);
+      for (const pFreq of padFreqs) {
+        const pOsc = this.ctx.createOscillator();
+        const pFilter = this.ctx.createBiquadFilter();
+        const pGain = this.ctx.createGain();
+
+        pOsc.type = 'triangle';
+        pOsc.frequency.setValueAtTime(pFreq, now);
+
+        pFilter.type = 'lowpass';
+        pFilter.frequency.setValueAtTime(320, now);
+        pFilter.frequency.linearRampToValueAtTime(580, now + 0.8);
+        pFilter.frequency.linearRampToValueAtTime(260, now + 1.8);
+
+        pGain.gain.setValueAtTime(0.001, now);
+        pGain.gain.linearRampToValueAtTime(0.08, now + 0.4);
+        pGain.gain.exponentialRampToValueAtTime(0.001, now + 1.9);
+
+        pOsc.connect(pFilter);
+        pFilter.connect(pGain);
+        pGain.connect(this.musicGain);
+
+        pOsc.start(now);
+        pOsc.stop(now + 1.9);
+      }
+    }
+  }
+
+    play(type) {
+    this.init();
+    this.resume();
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+
+    if (type === 'shoot1') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(80, now + 0.14);
+      gain.gain.setValueAtTime(0.35, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.14);
+      osc.start(now); osc.stop(now + 0.14);
+    } else if (type === 'shoot2') {
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(220, now);
+      osc.frequency.exponentialRampToValueAtTime(45, now + 0.25);
+      gain.gain.setValueAtTime(0.45, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.25);
+      osc.start(now); osc.stop(now + 0.25);
+    } else if (type === 'shoot3') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.exponentialRampToValueAtTime(140, now + 0.16);
+      gain.gain.setValueAtTime(0.4, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.16);
+      osc.start(now); osc.stop(now + 0.16);
+    } else if (type === 'hit') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(160, now);
+      osc.frequency.linearRampToValueAtTime(55, now + 0.1);
+      gain.gain.setValueAtTime(0.35, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.1);
+      osc.start(now); osc.stop(now + 0.1);
+    } else if (type === 'pickup') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.setValueAtTime(880, now + 0.07);
+      gain.gain.setValueAtTime(0.28, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.18);
+      osc.start(now); osc.stop(now + 0.18);
+    } else if (type === 'door') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(85, now);
+      osc.frequency.linearRampToValueAtTime(170, now + 0.28);
+      gain.gain.setValueAtTime(0.25, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.28);
+      osc.start(now); osc.stop(now + 0.28);
+    } else if (type === 'hurt') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(130, now);
+      osc.frequency.linearRampToValueAtTime(40, now + 0.22);
+      gain.gain.setValueAtTime(0.42, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.22);
+      osc.start(now); osc.stop(now + 0.22);
+    } else if (type === 'turretShoot') {
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(740, now);
+      osc.frequency.exponentialRampToValueAtTime(260, now + 0.16);
+      gain.gain.setValueAtTime(0.3, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.16);
+      osc.start(now); osc.stop(now + 0.16);
+    } else if (type === 'bossShoot') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(180, now);
+      osc.frequency.exponentialRampToValueAtTime(35, now + 0.35);
+      gain.gain.setValueAtTime(0.48, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.35);
+      osc.start(now); osc.stop(now + 0.35);
+    } else if (type === 'bossRoar') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(95, now);
+      osc.frequency.linearRampToValueAtTime(28, now + 0.85);
+      gain.gain.setValueAtTime(0.5, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.85);
+      osc.start(now); osc.stop(now + 0.85);
+    } else if (type === 'levelClear') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(330, now);
+      osc.frequency.setValueAtTime(440, now + 0.1);
+      osc.frequency.setValueAtTime(660, now + 0.22);
+      gain.gain.setValueAtTime(0.35, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.45);
+      osc.start(now); osc.stop(now + 0.45);
+    } else if (type === 'alert') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(420, now);
+      osc.frequency.exponentialRampToValueAtTime(840, now + 0.12);
+      gain.gain.setValueAtTime(0.24, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.12);
+      osc.start(now); osc.stop(now + 0.12);
+    } else if (type === 'charge') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(220, now);
+      osc.frequency.linearRampToValueAtTime(580, now + 0.28);
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.28);
+      osc.start(now); osc.stop(now + 0.28);
+    } else if (type === 'enemyExplode') {
+      // Crunchy robot destruction boom + spark crackle
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(160, now);
+      osc.frequency.exponentialRampToValueAtTime(32, now + 0.32);
+      gain.gain.setValueAtTime(0.48, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.32);
+      osc.start(now); osc.stop(now + 0.32);
+
+      // Noise blast layer
+      const bSize = (this.ctx.sampleRate * 0.28) | 0;
+      const bBuf = this.ctx.createBuffer(1, bSize, this.ctx.sampleRate);
+      const bData = bBuf.getChannelData(0);
+      for (let i = 0; i < bSize; i++) {
+        bData[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bSize * 0.35));
+      }
+      const nSrc = this.ctx.createBufferSource();
+      nSrc.buffer = bBuf;
+      const nFilt = this.ctx.createBiquadFilter();
+      nFilt.type = 'lowpass';
+      nFilt.frequency.setValueAtTime(450, now);
+      nFilt.frequency.exponentialRampToValueAtTime(80, now + 0.28);
+      const nGain = this.ctx.createGain();
+      nGain.gain.setValueAtTime(0.42, now);
+      nGain.gain.exponentialRampToValueAtTime(0.01, now + 0.28);
+      nSrc.connect(nFilt);
+      nFilt.connect(nGain);
+      nGain.connect(this.sfxGain);
+      nSrc.start(now);
+    } else if (type === 'turretExplode') {
+      // Heavy metallic detonation
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(95, now);
+      osc.frequency.exponentialRampToValueAtTime(24, now + 0.45);
+      gain.gain.setValueAtTime(0.5, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.45);
+      osc.start(now); osc.stop(now + 0.45);
+    } else if (type === 'bossExplode') {
+      // Massive cascading sub-bass roar
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(80, now);
+      osc.frequency.linearRampToValueAtTime(18, now + 1.2);
+      gain.gain.setValueAtTime(0.55, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 1.2);
+      osc.start(now); osc.stop(now + 1.2);
+    }
+  }
+}
+const sfx = new SoundSystem();
+
+// ============================================================================
+// 3. PROCEDURAL 64x64 TEXTURE & SPRITE GENERATOR (Rich 90s Aesthetics)
+// ============================================================================
+function packRGB(r, g, b) {
+  return (255 << 24) | ((b & 0xff) << 16) | ((g & 0xff) << 8) | (r & 0xff);
+}
+
+// Dynamic sector atmospheric fog & lighting
+function applyFog(col, dist, sideFactor = 1.0) {
+  const lightBoost = muzzleFlash > 0 ? 1.6 : 1.0;
+  const fog = Math.min(1.0, (1.35 * lightBoost) / (1.0 + dist * 0.16)) * sideFactor;
+  const r = col & 0xff;
+  const g = (col >> 8) & 0xff;
+  const b = (col >> 16) & 0xff;
+
+  // Sector Quadrant Ambient Mood
+  let fr = 6, fg = 8, fb = 18;
+  if (currentLevel >= 15) { fr = 2; fg = 2; fb = 4; }
+  else if (currentLevel >= 10) { fr = 3; fg = 12; fb = 22; }
+  else if (currentLevel >= 5) { fr = 18; fg = 9; fb = 3; }
+
+  const finalR = (r * fog + fr * (1 - fog)) | 0;
+  const finalG = (g * fog + fg * (1 - fog)) | 0;
+  const finalB = (b * fog + fb * (1 - fog)) | 0;
+  return (255 << 24) | (finalB << 16) | (finalG << 8) | finalR;
+}
+
+const textures = {};
+const sprites = {};
+
+function generateAssets() {
+  // Wall Textures (1 to 9)
+  for (let t = 1; t <= 9; t++) {
+    const data = new Uint32Array(TEX_SIZE * TEX_SIZE);
+    for (let y = 0; y < TEX_SIZE; y++) {
+      for (let x = 0; x < TEX_SIZE; x++) {
+        let r = 100, g = 100, b = 100;
+        const border = (x < 2 || x > 61 || y < 2 || y > 61);
+        const subBorder = (x === 2 || x === 61 || y === 2 || y === 61);
+        const noise = ((x * 37 + y * 17) & 15) - 8;
+
+        if (t === 1 || t === 7) { // Tech Hull Panels (with beveled armor & rivets)
+          r = 68 + noise; g = 82 + noise; b = 100 + noise;
+          if (border) { r = 24; g = 30; b = 38; }
+          else if (subBorder) { r = 90; g = 105; b = 125; }
+          if (y === 32 || x === 32) { r = 32; g = 40; b = 50; }
+          // Corner rivets
+          if ((x === 6 || x === 57) && (y === 6 || y === 57)) { r = 0; g = 240; b = 210; }
+          else if ((x >= 5 && x <= 7) && (y >= 5 && y <= 7)) { r = 25; g = 32; b = 40; }
+          // Status diode
+          if (x >= 28 && x <= 35 && y >= 14 && y <= 17) {
+            r = (x + y) % 2 === 0 ? 0 : 40; g = 255; b = 200;
+          }
+        } else if (t === 2) { // Industrial Stone & Brick Masonry
+          const row = (y >> 3);
+          const brickX = (x + (row & 1) * 16) & 31;
+          const mortar = (y & 7) === 0 || brickX === 0;
+          const chisel = ((x * 13 + y * 29) & 7) - 3;
+          r = mortar ? 26 : 88 + noise + chisel;
+          g = mortar ? 28 : 72 + noise + chisel;
+          b = mortar ? 32 : 68 + noise + chisel;
+          if (subBorder) { r -= 8; g -= 8; b -= 8; }
+        } else if (t === 3) { // High-Contrast Hazard Chevrons
+          const stripe = ((x + y) >> 3) & 1;
+          if (y >= 10 && y <= 53) {
+            r = stripe ? 230 : 20; g = stripe ? 180 : 20; b = stripe ? 15 : 20;
+            if ((y === 10 || y === 53) || ((x + y) % 8 === 0)) { r = (r * 0.7) | 0; g = (g * 0.7) | 0; b = (b * 0.7) | 0; }
+          } else {
+            r = 50 + noise; g = 56 + noise; b = 64 + noise;
+            if (border) { r = 22; g = 26; b = 30; }
+          }
+        } else if (t === 4) { // Standard Bulkhead Door (with hydraulic tracks & window)
+          r = 54 + noise; g = 98 + noise; b = 98 + noise;
+          if (x > 26 && x < 37) { r = 18; g = 32; b = 32; }
+          if (border) { r = 22; g = 40; b = 40; }
+          if (y > 22 && y < 34 && x > 14 && x < 49) { // Viewport grill
+            r = (x % 4 === 0) ? 20 : 0; g = (x % 4 === 0) ? 35 : 200; b = (x % 4 === 0) ? 35 : 230;
+          }
+        } else if (t === 5) { // Gold Clearance Security Door
+          r = 135 + noise; g = 105 + noise; b = 25;
+          if (border) { r = 255; g = 215; b = 0; }
+          if (x > 22 && x < 42 && y > 22 && y < 42) {
+            r = 255; g = 225; b = 30;
+            if (x > 28 && x < 36 && y > 28 && y < 36) { r = 40; g = 30; b = 5; }
+          }
+        } else if (t === 6) { // Cyan Cryo Security Door
+          r = 22; g = 110 + noise; b = 145 + noise;
+          if (border) { r = 0; g = 245; b = 255; }
+          if (x > 22 && x < 42 && y > 22 && y < 42) {
+            r = 0; g = 245; b = 255;
+            if (x > 28 && x < 36 && y > 28 && y < 36) { r = 5; g = 30; b = 45; }
+          }
+        } else if (t === 8) { // Extraction Elevator Switch Console
+          r = 44 + noise; g = 52 + noise; b = 62 + noise;
+          if (x >= 14 && x <= 50 && y >= 14 && y <= 50) {
+            r = 15; g = 190; b = 95;
+            if (x >= 22 && x <= 42 && y >= 22 && y <= 42) {
+              r = (x + y) % 3 === 0 ? 180 : 120; g = 255; b = 180;
+            }
+          }
+          if (border) { r = 20; g = 25; b = 32; }
+        } else if (t === 9) { // High-Voltage Plasma Conduit Pillar
+          r = 45 + noise; g = 55 + noise; b = 70 + noise;
+          if (x >= 22 && x <= 42) {
+            r = 0; g = 255; b = 210;
+            if (x >= 28 && x <= 36) { r = 200; g = 255; b = 250; }
+          }
+          if (border) { r = 20; g = 25; b = 35; }
+        }
+        data[y * TEX_SIZE + x] = packRGB(
+          Math.max(0, Math.min(255, r)),
+          Math.max(0, Math.min(255, g)),
+          Math.max(0, Math.min(255, b))
+        );
+      }
+    }
+    textures[t] = data;
+  }
+
+  // Sprite Generator Helper
+  const makeSprite = (drawFn) => {
+    const data = new Uint32Array(TEX_SIZE * TEX_SIZE);
+    for (let y = 0; y < TEX_SIZE; y++) {
+      for (let x = 0; x < TEX_SIZE; x++) {
+        const col = drawFn(x, y);
+        data[y * TEX_SIZE + x] = col ? col : 0;
+      }
+    }
+    return data;
+  };
+
+  // Drone Sprite (Hovering crimson/steel automaton with blue thrusters)
+  sprites.drone = makeSprite((x, y) => {
+    const dx = x - 32, dy = y - 28;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist < 16) {
+      if (dist < 6) return packRGB(255, 45, 45); // Glowing optical core
+      if (dist < 9) return packRGB(45, 12, 12);
+      return packRGB(125 - dist * 2, 135 - dist * 2, 150 - dist * 2);
+    }
+    // Side thrusters
+    if (y > 22 && y < 38 && ((x > 10 && x < 17) || (x > 47 && x < 54))) {
+      return packRGB(80, 92, 105);
+    }
+    // Ion exhaust flame
+    if (y >= 38 && y <= 45 && ((x >= 12 && x <= 15) || (x >= 49 && x <= 52))) {
+      return (x + y) % 2 === 0 ? packRGB(0, 220, 255) : packRGB(0, 140, 255);
+    }
+    return 0;
+  });
+
+  // Heavy Sentinel Automaton (Bipedal chassis, armor plates, warning visor)
+  sprites.guard = makeSprite((x, y) => {
+    // Head & Visor
+    if (y >= 10 && y <= 22 && x >= 24 && x <= 40) {
+      if (y >= 14 && y <= 17 && x >= 26 && x <= 38) return packRGB(255, 160, 0); // Visor
+      return packRGB(92, 108, 124);
+    }
+    // Torso & Power Core
+    if (y > 22 && y <= 44 && x >= 18 && x <= 46) {
+      if (x > 27 && x < 37 && y > 26 && y < 36) return packRGB(0, 220, 255); // Reactor
+      return packRGB(72, 84, 98);
+    }
+    // Heavy Armored Shoulders / Arms
+    if (y > 24 && y <= 42 && ((x >= 10 && x < 18) || (x > 46 && x <= 54))) {
+      return packRGB(58, 68, 78);
+    }
+    // Legs
+    if (y > 44 && y <= 60 && ((x >= 20 && x <= 29) || (x >= 35 && x <= 44))) {
+      return packRGB(50, 60, 70);
+    }
+    return 0;
+  });
+
+  // Projectile Turret (Stationary mount with dual plasma barrels & power coil)
+  sprites.turret = makeSprite((x, y) => {
+    // Base Tripod
+    if (y >= 46 && y <= 60) {
+      if (x >= 12 && x <= 52 && y >= 53) return packRGB(45, 55, 65);
+      if ((x >= 18 && x <= 26) || (x >= 38 && x <= 46) || (x >= 28 && x <= 36)) return packRGB(60, 72, 84);
+    }
+    // Central Swivel Pod
+    const dx = x - 32, dy = y - 36;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist < 14) {
+      if (dist < 5) return packRGB(0, 255, 230); // Glowing cyan plasma core
+      if (dist < 8) return packRGB(20, 80, 90);
+      return packRGB(78, 88, 104);
+    }
+    // Dual plasma barrels
+    if (y >= 12 && y <= 32 && ((x >= 22 && x <= 26) || (x >= 38 && x <= 42))) {
+      if (y < 16) return packRGB(0, 240, 255); // Glowing muzzle tips
+      return packRGB(52, 62, 72);
+    }
+    return 0;
+  });
+
+  // Plasma Projectile Orb (High-energy glowing projectile)
+  sprites.plasma = makeSprite((x, y) => {
+    const dx = x - 32, dy = y - 32;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist < 12) {
+      if (dist < 4) return packRGB(255, 255, 255); // Blinding white hot core
+      if (dist < 7) return packRGB(0, 255, 240); // Bright cyan
+      if (dist < 10) return packRGB(0, 150, 255); // Electric blue
+      return packRGB(60, 40, 200); // Outer halo
+    }
+    return 0;
+  });
+
+  // Crawler Spider-Bot (Scuttling 6-legged cyber arachnid with optical cluster)
+  sprites.crawler = makeSprite((x, y) => {
+    const dx = x - 32, dy = y - 36;
+    const dist = Math.hypot(dx, dy);
+    // Articulated legs
+    if (y >= 26 && y <= 58) {
+      const isLeg = (Math.abs(dx) >= 12 && Math.abs(dx) <= 28) &&
+                    ((y === 30 && Math.abs(dx) >= 14 && Math.abs(dx) <= 24) ||
+                     (y === 38 && Math.abs(dx) >= 18 && Math.abs(dx) <= 28) ||
+                     (y === 46 && Math.abs(dx) >= 14 && Math.abs(dx) <= 26) ||
+                     (Math.abs(dx) === 24 && y >= 30 && y <= 52) ||
+                     (Math.abs(dx) === 28 && y >= 38 && y <= 56));
+      if (isLeg) return packRGB(60, 72, 84);
+    }
+    // Central armored abdomen
+    if (dist < 13) {
+      if (dist < 4) return packRGB(255, 30, 30); // Ruby optical cluster
+      if (dist < 6) return packRGB(120, 20, 20);
+      return packRGB(75, 88, 102);
+    }
+    // Front shock mandibles
+    if (y >= 46 && y <= 54 && Math.abs(dx) <= 8) {
+      if ((x + y) % 2 === 0) return packRGB(0, 230, 255); // Electrical arc
+      return packRGB(140, 160, 180);
+    }
+    return 0;
+  });
+
+  // Heavy Enforcer Mech (Armored combat walker with dual plasma cannons)
+  sprites.enforcer = makeSprite((x, y) => {
+    // Heavy hydraulic legs & feet
+    if (y >= 46 && y <= 62) {
+      if ((x >= 12 && x <= 22) || (x >= 42 && x <= 52)) {
+        if (y >= 56) return packRGB(35, 42, 52);
+        return packRGB(68, 78, 92);
+      }
+    }
+    // Heavily armored torso & energy core
+    if (y >= 16 && y <= 46 && x >= 16 && x <= 48) {
+      const cdx = x - 32, cdy = y - 31;
+      if (Math.hypot(cdx, cdy) < 6) return packRGB(255, 170, 0); // Amber power core
+      if (Math.hypot(cdx, cdy) < 8) return packRGB(90, 50, 10);
+      const border = (x === 16 || x === 48 || y === 16 || y === 46);
+      if (border) return packRGB(28, 35, 45);
+      return packRGB(82, 94, 110);
+    }
+    // Head & Sensor Visor
+    if (y >= 8 && y <= 16 && x >= 24 && x <= 40) {
+      if (y >= 11 && y <= 13 && x >= 26 && x <= 38) return packRGB(255, 220, 40); // Amber visor
+      return packRGB(55, 65, 78);
+    }
+    // Twin heavy cannons on arms
+    if (y >= 22 && y <= 48 && ((x >= 6 && x <= 14) || (x >= 50 && x <= 58))) {
+      if (y >= 42) return packRGB(0, 229, 255);
+      return packRGB(45, 52, 62);
+    }
+    return 0;
+  });
+
+  // BombBot (Kamikaze explosive rover with hazard stripes & blinking warning beacon)
+  sprites.bombBot = makeSprite((x, y) => {
+    const dx = x - 32, dy = y - 38;
+    const dist = Math.hypot(dx, dy);
+    // Warning strobe beacon on top
+    if (y >= 16 && y <= 24 && Math.abs(dx) <= 5) {
+      if (dist < 18) return (y < 21) ? packRGB(255, 20, 40) : packRGB(80, 20, 25);
+    }
+    // Spherical explosive shell
+    if (dist < 15) {
+      const stripe = ((x + y) >> 2) & 1;
+      if (Math.abs(dy) <= 5) {
+        return stripe ? packRGB(255, 215, 0) : packRGB(25, 25, 30);
+      }
+      if (dist < 5) return packRGB(255, 80, 30);
+      return packRGB(88, 98, 112);
+    }
+    // Dual all-terrain tread wheels
+    if (y >= 44 && y <= 58 && ((x >= 12 && x <= 18) || (x >= 46 && x <= 52))) {
+      return (y % 4 === 0) ? packRGB(20, 20, 24) : packRGB(48, 55, 65);
+    }
+    return 0;
+  });
+
+  // Boss Automaton: AEGIS OVERLORD
+  sprites.boss = makeSprite((x, y) => {
+    // Heavy tracked treads
+    if (y >= 48 && y <= 62) {
+      if ((x >= 6 && x <= 22) || (x >= 42 && x <= 58)) {
+        if ((x + y) % 4 === 0) return packRGB(30, 30, 35);
+        return packRGB(72, 78, 88);
+      }
+      if (x > 22 && x < 42 && y > 52) return packRGB(45, 52, 62);
+    }
+    // Armored torso & reactor furnace
+    if (y >= 18 && y <= 48 && x >= 14 && x <= 50) {
+      const cdx = x - 32, cdy = y - 32;
+      if (Math.hypot(cdx, cdy) < 7) return packRGB(255, 40, 20); // Blazing red reactor
+      if (Math.hypot(cdx, cdy) < 9) return packRGB(100, 20, 10);
+      // Shoulder missile pods
+      if (y < 28 && (x < 22 || x > 42)) {
+        if (y >= 20 && y <= 24 && ((x >= 16 && x <= 20) || (x >= 44 && x <= 48))) return packRGB(255, 180, 0);
+        return packRGB(95, 32, 32);
+      }
+      const border = (x === 14 || x === 50 || y === 18 || y === 48);
+      if (border) return packRGB(42, 48, 58);
+      return packRGB(88, 98, 112);
+    }
+    // Head & Menacing Visor
+    if (y >= 8 && y <= 18 && x >= 24 && x <= 40) {
+      if (y >= 12 && y <= 15 && x >= 26 && x <= 38) {
+        return packRGB(255, 0, 50); // Crimson horizontal visor
+      }
+      return packRGB(62, 72, 84);
+    }
+    // Heavy Dual Cannons
+    if (y >= 26 && y <= 44 && ((x >= 4 && x <= 13) || (x >= 51 && x <= 60))) {
+      if (y >= 40) return packRGB(0, 220, 255);
+      return packRGB(52, 58, 68);
+    }
+    return 0;
+  });
+
+  // Gold Clearance Keycard (Beveled metallic security badge with microchip)
+  sprites.keyGold = makeSprite((x, y) => {
+    if (x >= 19 && x <= 45 && y >= 25 && y <= 55) {
+      const border = (x === 19 || x === 45 || y === 25 || y === 55);
+      if (border) return packRGB(255, 240, 160);
+      // Diagonal holographic sheen
+      const shine = (x + y >= 56 && x + y <= 60);
+      if (shine) return packRGB(255, 255, 230);
+      // Security microchip & circuits
+      if (x >= 28 && x <= 36 && y >= 33 && y <= 41) {
+        const chipBorder = (x === 28 || x === 36 || y === 33 || y === 41);
+        if (chipBorder) return packRGB(70, 50, 10);
+        return (x + y) % 2 === 0 ? packRGB(255, 255, 255) : packRGB(255, 215, 0);
+      }
+      // Magnetic data track
+      if (y >= 46 && y <= 49) return packRGB(90, 70, 15);
+      return packRGB(225, 175, 20);
+    }
+    return 0;
+  });
+
+  // Cyan Cryo Keycard (Crystalline access card with illuminated circuits)
+  sprites.keyCyan = makeSprite((x, y) => {
+    if (x >= 19 && x <= 45 && y >= 25 && y <= 55) {
+      const border = (x === 19 || x === 45 || y === 25 || y === 55);
+      if (border) return packRGB(200, 255, 255);
+      const shine = (x + y >= 56 && x + y <= 60);
+      if (shine) return packRGB(245, 255, 255);
+      if (x >= 28 && x <= 36 && y >= 33 && y <= 41) {
+        const chipBorder = (x === 28 || x === 36 || y === 33 || y === 41);
+        if (chipBorder) return packRGB(10, 45, 65);
+        return (x + y) % 2 === 0 ? packRGB(255, 255, 255) : packRGB(0, 229, 255);
+      }
+      if (y >= 46 && y <= 49) return packRGB(12, 70, 95);
+      return packRGB(0, 190, 230);
+    }
+    return 0;
+  });
+
+  // Shield Repair Kit (Nanite Regeneration Capsule with glowing medical cross)
+  sprites.medkit = makeSprite((x, y) => {
+    const dx = x - 32, dy = y - 41;
+    const dist = Math.hypot(dx, dy * 0.85);
+    if (dist > 15) return 0;
+
+    // Metallic protective caps
+    if (y < 31 || y > 51) {
+      const edge = (Math.abs(dx) > 11 || y === 26 || y === 56);
+      return edge ? packRGB(28, 38, 48) : packRGB(85, 102, 120);
+    }
+    // Glowing emerald green nanite chamber
+    if (Math.abs(dx) <= 12) {
+      const cx = Math.abs(dx), cy = Math.abs(y - 41);
+      // Bright white core of the cross
+      if ((cx < 3 && cy < 7) || (cy < 3 && cx < 7)) return packRGB(245, 255, 250);
+      // Luminous emerald cross border
+      if ((cx < 4 && cy < 8) || (cy < 4 && cx < 8)) return packRGB(0, 255, 180);
+      // Glowing nanite suspension fluid
+      const bubble = ((x * 19 + y * 23) % 13 === 0);
+      return bubble ? packRGB(120, 255, 210) : packRGB(0, 170, 105);
+    }
+    return packRGB(45, 55, 68);
+  });
+
+  // EMP Ammo Cell (Cylindrical battery with glowing plasma coil & lightning icon)
+  sprites.ammo = makeSprite((x, y) => {
+    const dx = x - 32, dy = y - 42;
+    // Top terminal connector
+    if (Math.abs(dx) <= 4 && y >= 24 && y < 28) return packRGB(0, 229, 255);
+
+    // Battery chassis
+    if (Math.abs(dx) <= 12 && y >= 28 && y <= 56) {
+      // Chrome caps
+      if (y < 33 || y > 51) {
+        const shine = (dx >= -8 && dx <= -5);
+        return shine ? packRGB(165, 180, 200) : packRGB(50, 60, 75);
+      }
+      // Glowing plasma core
+      if (Math.abs(dx) <= 9) {
+        const ly = y - 42;
+        // Lightning bolt icon ⚡
+        const isBolt = (ly === -5 && dx >= -2 && dx <= 2) ||
+                       (ly === -4 && dx >= -1 && dx <= 3) ||
+                       (ly === -3 && dx >= 0 && dx <= 4) ||
+                       (ly === -2 && dx >= -3 && dx <= 4) ||
+                       (ly === -1 && dx >= -4 && dx <= 1) ||
+                       (ly === 0 && dx >= -3 && dx <= 0) ||
+                       (ly === 1 && dx >= -2 && dx <= 1) ||
+                       (ly === 2 && dx >= -1 && dx <= 0) ||
+                       (ly === 3 && dx === 0);
+        if (isBolt) return packRGB(255, 255, 255);
+        // Golden plasma coil
+        const rib = (y % 4 === 0);
+        return rib ? packRGB(200, 140, 0) : packRGB(255, 205, 30);
+      }
+      return packRGB(36, 44, 55);
+    }
+    return 0;
+  });
+
+  // 4-Stage Destruction Explosion Animations (fiery fireball, electrical arcs & shrapnel)
+  sprites.explode_0 = makeSprite((x, y) => {
+    const dx = x - 32, dy = y - 32;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist < 18) {
+      if (dist < 8) return packRGB(255, 255, 255); // Blinding white core
+      if (dist < 13) return packRGB(255, 230, 40); // Radiant golden fire
+      return packRGB(255, 120, 10); // Fiery orange edge
+    }
+    // Starburst rays
+    if (dist < 26 && (Math.abs(dx) <= 2 || Math.abs(dy) <= 2 || Math.abs(dx - dy) <= 2 || Math.abs(dx + dy) <= 2)) {
+      return packRGB(255, 200, 30);
+    }
+    return 0;
+  });
+
+  sprites.explode_1 = makeSprite((x, y) => {
+    const dx = x - 32, dy = y - 32;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist < 25) {
+      const noise = ((x * 47 + y * 23) & 15);
+      if (dist < 9) return packRGB(255, 255, 200);
+      if (dist < 18) return packRGB(255, 160 + noise * 4, 15);
+      return packRGB(240 - noise * 6, 60, 5);
+    }
+    // Flying mechanical sparks / shrapnel
+    if ((dist > 25 && dist < 30) && ((x + y) % 5 === 0)) {
+      return packRGB(0, 220, 255); // Electrical arc
+    }
+    return 0;
+  });
+
+  sprites.explode_2 = makeSprite((x, y) => {
+    const dx = x - 32, dy = y - 32;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist < 28) {
+      const noise = ((x * 31 + y * 19) & 15);
+      if (dist < 12) return packRGB(255, 120, 10);
+      if (dist < 22) return packRGB(180 - noise * 5, 40, 10);
+      return packRGB(60 + noise * 2, 50, 50); // Charcoal smoke
+    }
+    // Dissipating sparks
+    if (dist < 31 && ((x * 7 + y * 13) % 9 === 0)) {
+      return packRGB(255, 190, 0);
+    }
+    return 0;
+  });
+
+  sprites.explode_3 = makeSprite((x, y) => {
+    const dx = x - 32, dy = y - 32;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist < 26) {
+      const noise = ((x * 17 + y * 37) & 15);
+      if (dist < 10) return packRGB(120, 40, 10);
+      if (noise > 7) return packRGB(45 + noise, 45 + noise, 50 + noise); // Thinning smoke
+    }
+    // Fading ember
+    if (dist < 28 && ((x + y) % 11 === 0)) {
+      return packRGB(255, 100, 0);
+    }
+    return 0;
+  });
+}
+
+// ============================================================================
+// 4. GAME STATE, WEAPONS & DOORS
+// ============================================================================
+const canvas = document.getElementById('screen');
+const ctx = canvas.getContext('2d');
+const imgData = ctx.createImageData(SCREEN_W, SCREEN_H);
+const buf32 = new Uint32Array(imgData.data.buffer);
+const zBuffer = new Float64Array(SCREEN_W);
+
+let currentLevel = 0;
+let mapGrid = [];
+let doors = new Map();
+let player = {};
+let entities = [];
+let keysPressed = {};
+let gameRunning = false;
+let walkTimer = 0;
+let flashAlpha = 0;
+let flashColor = '#ff0000';
+let msgTimeout = null;
+let screenShake = 0;
+let muzzleFlash = 0;
+let hitMarkerTimer = 0;
+let particles = [];
+
+const WEAPONS = {
+  1: { name: 'PULSE BLASTER', cost: 1, cooldown: 0.22, pellets: 1, spread: 0.02, dmg: 35, sfx: 'shoot1' },
+  2: { name: 'SCATTER EMP',   cost: 3, cooldown: 0.55, pellets: 6, spread: 0.14, dmg: 20, sfx: 'shoot2' },
+  3: { name: 'PLASMA RIFLE',  cost: 2, cooldown: 0.16, pellets: 1, spread: 0.01, dmg: 48, sfx: 'shoot3' }
+};
+
+function showMessage(text) {
+  const banner = document.getElementById('msg-banner');
+  banner.textContent = text;
+  banner.style.opacity = '1';
+  if (msgTimeout) clearTimeout(msgTimeout);
+  msgTimeout = setTimeout(() => { banner.style.opacity = '0'; }, 2400);
+}
+
+function initLevel(levelIdx = 0, preservePlayer = false) {
+  currentLevel = levelIdx;
+  const lvl = LEVELS[currentLevel];
+  mapGrid = lvl.map.map(row => row.slice());
+
+  // Initialize smooth sliding doors map
+  doors.clear();
+  for (let y = 0; y < MAP_SIZE; y++) {
+    for (let x = 0; x < MAP_SIZE; x++) {
+      const tile = mapGrid[y][x];
+      if (tile === 4 || tile === 5 || tile === 6 || tile === 7) {
+        const isVert = (mapGrid[y-1]?.[x] > 0 && mapGrid[y+1]?.[x] > 0);
+        doors.set(`${x},${y}`, {
+          x, y,
+          type: tile,
+          offset: 0.0,
+          state: 'closed',
+          timer: 0.0,
+          isVertical: isVert
+        });
+      }
+    }
+  }
+
+  // Set up player state
+  if (!preservePlayer) {
+    player = {
+      x: lvl.start.x, y: lvl.start.y,
+      dirX: lvl.start.dirX, dirY: lvl.start.dirY,
+      planeX: lvl.start.planeX, planeY: lvl.start.planeY,
+      hp: 100,
+      ammo: 60,
+      weapon: 1,
+      fireTimer: 0,
+      recoil: 0,
+      keys: { gold: false, cyan: false }
+    };
+  } else {
+    player.x = lvl.start.x;
+    player.y = lvl.start.y;
+    player.dirX = lvl.start.dirX;
+    player.dirY = lvl.start.dirY;
+    player.planeX = lvl.start.planeX;
+    player.planeY = lvl.start.planeY;
+    player.hp = Math.min(100, player.hp + 40);
+    player.ammo = Math.max(player.ammo, 30) + 20;
+    player.keys = { gold: false, cyan: false };
+  }
+
+  // Deep clone entities with tactical AI state
+  entities = lvl.entities.map(e => ({
+    ...e,
+    alerted: false,
+    targetX: e.x,
+    targetY: e.y,
+    alertTimer: 0,
+    aimTimer: 0,
+    chaseTimer: 0,
+    telegraph: false,
+    hitFlash: 0,
+    isDying: false,
+    deathTimer: 0,
+    deathDuration: 0.48
+  }));
+
+  sfx.startMusic(currentLevel);
+  updateHUD();
+}
+
+// ============================================================================
+// 5. INPUT HANDLING, POINTER LOCK & CONTROLS
+// ============================================================================
+window.addEventListener('keydown', e => {
+  sfx.resume();
+  keysPressed[e.code] = true;
+  if (!gameRunning) return;
+  if (e.code === 'Digit1') { player.weapon = 1; updateHUD(); }
+  if (e.code === 'Digit2') { player.weapon = 2; updateHUD(); }
+  if (e.code === 'Digit3') { player.weapon = 3; updateHUD(); }
+  if (e.code === 'KeyE') interactFront();
+  if (e.code === 'Space') fireWeapon();
+  if (e.code === 'KeyM') {
+    const on = sfx.toggleMusic();
+    showMessage(on ? "SYNTH BGM: ACTIVE" : "SYNTH BGM: MUTED");
+  }
+});
+
+window.addEventListener('keyup', e => { keysPressed[e.code] = false; });
+
+window.addEventListener('wheel', e => {
+  if (!gameRunning) return;
+  if (e.deltaY > 0) {
+    player.weapon = player.weapon === 3 ? 1 : player.weapon + 1;
+  } else if (e.deltaY < 0) {
+    player.weapon = player.weapon === 1 ? 3 : player.weapon - 1;
+  }
+  updateHUD();
+});
+
+canvas.addEventListener('mousedown', (e) => {
+  sfx.resume();
+  if (!gameRunning) return;
+  if (document.pointerLockElement !== canvas) {
+    canvas.requestPointerLock();
+  } else if (e.button === 0) {
+    fireWeapon();
+  }
+});
+
+document.addEventListener('mousemove', e => {
+  if (gameRunning && document.pointerLockElement === canvas) {
+    rotateCamera(e.movementX * 0.0032);
+  }
+});
+
+function rotateCamera(angle) {
+  const oldDirX = player.dirX;
+  player.dirX = player.dirX * Math.cos(angle) - player.dirY * Math.sin(angle);
+  player.dirY = oldDirX * Math.sin(angle) + player.dirY * Math.cos(angle);
+  const oldPlaneX = player.planeX;
+  player.planeX = player.planeX * Math.cos(angle) - player.planeY * Math.sin(angle);
+  player.planeY = oldPlaneX * Math.sin(angle) + player.planeY * Math.cos(angle);
+}
+
+// ============================================================================
+// 6. INTERACTION, SMOOTH SLIDING DOORS & COMBAT
+// ============================================================================
+function interactFront() {
+  const checkX = Math.floor(player.x + player.dirX * 1.25);
+  const checkY = Math.floor(player.y + player.dirY * 1.25);
+  const tile = mapGrid[checkY]?.[checkX];
+  const doorKey = `${checkX},${checkY}`;
+  const door = doors.get(doorKey);
+
+  if (door) {
+    if (tile === 4) {
+      if (door.state === 'closed') {
+        door.state = 'opening';
+        sfx.play('door');
+        showMessage("BULKHEAD OPENING");
+      } else if (door.state === 'open') {
+        door.state = 'closing';
+        sfx.play('door');
+        showMessage("BULKHEAD CLOSING");
+      }
+    } else if (tile === 5) {
+      if (player.keys.gold) {
+        if (door.state === 'closed') {
+          door.state = 'opening';
+          sfx.play('door');
+          showMessage("GOLD SECURITY LOCK DISENGAGED");
+        }
+      } else {
+        showMessage("ACCESS DENIED: GOLD KEYCARD REQUIRED");
+      }
+    } else if (tile === 6) {
+      if (player.keys.cyan) {
+        if (door.state === 'closed') {
+          door.state = 'opening';
+          sfx.play('door');
+          showMessage("CYAN SECURITY LOCK DISENGAGED");
+        }
+      } else {
+        showMessage("ACCESS DENIED: CYAN KEYCARD REQUIRED");
+      }
+    } else if (tile === 7) {
+      if (door.state === 'closed') {
+        door.state = 'opening';
+        sfx.play('door');
+        showMessage("SECRET PASSAGE DISCOVERED!");
+      }
+    }
+    return;
+  }
+
+  if (tile === 8) { // Extraction Elevator Switch
+    const bossAlive = entities.some(e => e.type === 'boss' && e.active);
+    if (bossAlive) {
+      showMessage("SECURITY OVERRIDE LOCKED: NEUTRALIZE SECTOR BOSS FIRST!");
+      return;
+    }
+    if (currentLevel >= LEVELS.length - 1) {
+      endGame(true);
+    } else {
+      transitionNextLevel();
+    }
+  }
+}
+
+function hasLineOfSight(x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const dist = Math.hypot(dx, dy);
+  const steps = Math.ceil(dist * 8);
+  for (let i = 1; i < steps; i++) {
+    const cx = Math.floor(x1 + (dx * i) / steps);
+    const cy = Math.floor(y1 + (dy * i) / steps);
+    if (cx < 0 || cx >= MAP_SIZE || cy < 0 || cy >= MAP_SIZE) return false;
+    const tile = mapGrid[cy][cx];
+    if (tile > 0) {
+      if (tile === 4 || tile === 5 || tile === 6 || tile === 7) {
+        const d = doors.get(`${cx},${cy}`);
+        if (!d || d.offset < 0.65) return false;
+      } else {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+function spawnSparks(x, y, count, color, speed = 2.4) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const spd = speed * (0.4 + Math.random() * 0.9);
+    particles.push({
+      x: x + (Math.random() - 0.5) * 0.12,
+      y: y + (Math.random() - 0.5) * 0.12,
+      z: 0.5 + (Math.random() - 0.5) * 0.25,
+      vx: Math.cos(angle) * spd,
+      vy: Math.sin(angle) * spd,
+      vz: (Math.random() - 0.2) * 2.2,
+      color: color,
+      size: 2.5,
+      life: 0.25 + Math.random() * 0.25,
+      maxLife: 0.5
+    });
+  }
+}
+
+function raycastWall(startX, startY, dirX, dirY, maxDist = 20) {
+  const steps = Math.ceil(maxDist * 8);
+  for (let i = 1; i <= steps; i++) {
+    const cx = Math.floor(startX + (dirX * i) / 8);
+    const cy = Math.floor(startY + (dirY * i) / 8);
+    if (cx < 0 || cx >= MAP_SIZE || cy < 0 || cy >= MAP_SIZE) {
+      return { x: startX + (dirX * i) / 8, y: startY + (dirY * i) / 8, dist: i / 8 };
+    }
+    const tile = mapGrid[cy][cx];
+    if (tile > 0) {
+      if (tile === 4 || tile === 5 || tile === 6 || tile === 7) {
+        const d = doors.get(`${cx},${cy}`);
+        if (!d || d.offset < 0.65) return { x: startX + (dirX * i) / 8, y: startY + (dirY * i) / 8, dist: i / 8 };
+      } else {
+        return { x: startX + (dirX * i) / 8, y: startY + (dirY * i) / 8, dist: i / 8 };
+      }
+    }
+  }
+  return { x: startX + dirX * maxDist, y: startY + dirY * maxDist, dist: maxDist };
+}
+
+function destroyEnemy(ent) {
+  if (ent.isDying) return;
+  ent.isDying = true;
+  ent.deathTimer = 0.0;
+  ent.deathDuration = ent.type === 'boss' ? 1.6 : 0.48;
+  ent.telegraph = false;
+  ent.sprite = 'explode_0';
+
+  // Screen shake on kill!
+  screenShake = ent.type === 'boss' ? 14.0 : (ent.sprite === 'bombBot' ? 9.0 : (ent.type === 'turret' ? 6.5 : 4.0));
+
+  // BombBot area-of-effect chain reaction explosion!
+  if (ent.sprite === 'bombBot') {
+    for (const other of entities) {
+      if (other !== ent && other.active && !other.isDying && (other.type === 'enemy' || other.type === 'turret')) {
+        const d = Math.hypot(other.x - ent.x, other.y - ent.y);
+        if (d < 2.4) {
+          other.hp -= 75;
+          other.hitFlash = 0.2;
+          if (other.hp <= 0) destroyEnemy(other);
+        }
+      }
+    }
+  }
+
+  // Shower of explosive sparks in 3D perspective!
+  const sparkColor = ent.type === 'boss' ? '#ff3366' : (ent.type === 'turret' ? '#00e5ff' : '#ffea00');
+  spawnSparks(ent.x, ent.y, ent.type === 'boss' ? 32 : 18, sparkColor, 3.2);
+
+  if (ent.type === 'boss') {
+    sfx.play('bossRoar');
+    sfx.play('bossExplode');
+    showMessage("OVERLORD CORE DETONATING! ELEVATOR DISENGAGED!");
+  } else if (ent.type === 'turret') {
+    sfx.play('turretExplode');
+    showMessage("TURRET EMPLACEMENT DESTROYED");
+  } else {
+    sfx.play('enemyExplode');
+    showMessage("ROGUE AUTOMATON NEUTRALIZED");
+  }
+}
+
+function fireWeapon() {
+  const w = WEAPONS[player.weapon];
+  if (player.fireTimer > 0) return;
+  if (player.ammo < w.cost) {
+    showMessage("INSUFFICIENT EMP CELLS!");
+    return;
+  }
+
+  player.ammo -= w.cost;
+  player.fireTimer = w.cooldown;
+  muzzleFlash = 0.09;
+  player.recoil = player.weapon === 2 ? 18 : 12;
+  sfx.play(w.sfx);
+
+  // Doom Mechanic: Gunfire alerts nearby automatons within sound range
+  for (const ent of entities) {
+    if (!ent.active || (ent.type !== 'enemy' && ent.type !== 'turret' && ent.type !== 'boss')) continue;
+    const d = Math.hypot(player.x - ent.x, player.y - ent.y);
+    if (d < 16.0 && !ent.alerted) {
+      ent.alerted = true;
+      ent.targetX = player.x;
+      ent.targetY = player.y;
+      ent.lastPlayerDirX = player.dirX;
+      ent.lastPlayerDirY = player.dirY;
+      ent.chaseTimer = 9.5;
+      ent.alertTimer = 0.2 + Math.random() * 0.2;
+    }
+  }
+
+  for (let p = 0; p < w.pellets; p++) {
+    const spreadAngle = (Math.random() - 0.5) * w.spread;
+    const rayDirX = player.dirX * Math.cos(spreadAngle) - player.dirY * Math.sin(spreadAngle);
+    const rayDirY = player.dirX * Math.sin(spreadAngle) + player.dirY * Math.cos(spreadAngle);
+
+    let closestEnemy = null;
+    let closestDist = 20.0;
+
+    for (const ent of entities) {
+      if (!ent.active || ent.isDying || (ent.type !== 'enemy' && ent.type !== 'turret' && ent.type !== 'boss')) continue;
+      const toX = ent.x - player.x;
+      const toY = ent.y - player.y;
+      const dist = Math.hypot(toX, toY);
+      if (dist >= closestDist) continue;
+
+      // Project enemy center onto the firing ray
+      const proj = toX * rayDirX + toY * rayDirY;
+      if (proj <= 0.1 || proj >= closestDist) continue;
+
+      // Perpendicular distance to enemy cylinder
+      const perpDist = Math.abs(toX * (-rayDirY) + toY * rayDirX);
+      const enemyRadius = ent.type === 'boss' ? 0.75 : (ent.type === 'turret' ? 0.45 : 0.42);
+
+      const isHit = (perpDist <= enemyRadius) || ((proj / dist) > 0.935);
+      if (isHit && hasLineOfSight(player.x, player.y, ent.x, ent.y)) {
+        closestDist = dist;
+        closestEnemy = ent;
+      }
+    }
+
+    if (closestEnemy) {
+      closestEnemy.hp -= w.dmg;
+      closestEnemy.hitFlash = 0.15;
+      closestEnemy.alerted = true;
+      closestEnemy.targetX = player.x;
+      closestEnemy.targetY = player.y;
+      closestEnemy.chaseTimer = 9.0;
+      hitMarkerTimer = 0.12;
+      sfx.play('hit');
+
+      // Spark spray on automaton chassis
+      const sparkCol = player.weapon === 1 ? '#00e5ff' : (player.weapon === 2 ? '#ffea00' : '#d500f9');
+      spawnSparks(closestEnemy.x, closestEnemy.y, 5, sparkCol, 1.8);
+
+      if (closestEnemy.hp <= 0) {
+        destroyEnemy(closestEnemy);
+      }
+    } else {
+      // Trace ray to wall and throw ricochet sparks
+      const wallHit = raycastWall(player.x, player.y, rayDirX, rayDirY, 16.0);
+      if (wallHit && wallHit.dist < 16.0) {
+        const sparkCol = player.weapon === 1 ? '#00ffff' : (player.weapon === 2 ? '#ffcc00' : '#e040fb');
+        spawnSparks(wallHit.x, wallHit.y, 3, sparkCol, 1.4);
+      }
+    }
+  }
+  updateHUD();
+}
+
+// ============================================================================
+// 7. PHYSICS, CORNER-SEEKING AI & GAME LOOP UPDATE
+// ============================================================================
+function canWalk(nx, ny) {
+  const r = 0.25;
+  const pts = [
+    [nx - r, ny - r],
+    [nx + r, ny - r],
+    [nx - r, ny + r],
+    [nx + r, ny + r]
+  ];
+  for (const [px, py] of pts) {
+    const mx = Math.floor(px);
+    const my = Math.floor(py);
+    if (mx < 0 || mx >= MAP_SIZE || my < 0 || my >= MAP_SIZE) return false;
+    const tile = mapGrid[my][mx];
+    if (tile > 0) {
+      if (tile === 4 || tile === 5 || tile === 6 || tile === 7) {
+        const d = doors.get(`${mx},${my}`);
+        if (!d || d.offset < 0.75) return false;
+      } else {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+function update(dt) {
+  if (player.fireTimer > 0) player.fireTimer = Math.max(0, player.fireTimer - dt);
+  if (player.recoil > 0) player.recoil = Math.max(0, player.recoil - dt * 55);
+  if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 2.5);
+  if (muzzleFlash > 0) muzzleFlash = Math.max(0, muzzleFlash - dt);
+  if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 25);
+  if (hitMarkerTimer > 0) hitMarkerTimer = Math.max(0, hitMarkerTimer - dt);
+
+  // Update 3D Spark Particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.z += p.vz * dt;
+    p.vz -= 6.0 * dt; // Gravity
+    p.life -= dt;
+    if (p.life <= 0 || p.z <= 0) {
+      particles.splice(i, 1);
+    }
+  }
+
+  // 1. Update Smooth Sliding Doors
+  for (const door of doors.values()) {
+    if (door.state === 'opening') {
+      door.offset += dt / 0.6;
+      if (door.offset >= 1.0) {
+        door.offset = 1.0;
+        door.state = 'open';
+        door.timer = 5.0;
+      }
+    } else if (door.state === 'closing') {
+      door.offset -= dt / 0.6;
+      if (door.offset <= 0.0) {
+        door.offset = 0.0;
+        door.state = 'closed';
+      }
+    } else if (door.state === 'open' && door.type !== 7) {
+      door.timer -= dt;
+      if (door.timer <= 0) {
+        const playerInDoor = (Math.floor(player.x) === door.x && Math.floor(player.y) === door.y);
+        if (!playerInDoor) {
+          door.state = 'closing';
+          sfx.play('door');
+        } else {
+          door.timer = 1.5;
+        }
+      }
+    }
+  }
+
+  // 2. Player Movement
+  const moveSpeed = 3.6 * dt;
+  const rotSpeed = 2.4 * dt;
+
+  if (keysPressed['ArrowLeft']) rotateCamera(-rotSpeed);
+  if (keysPressed['ArrowRight']) rotateCamera(rotSpeed);
+
+  let moveX = 0, moveY = 0;
+  if (keysPressed['KeyW'] || keysPressed['ArrowUp']) {
+    moveX += player.dirX * moveSpeed;
+    moveY += player.dirY * moveSpeed;
+  }
+  if (keysPressed['KeyS'] || keysPressed['ArrowDown']) {
+    moveX -= player.dirX * moveSpeed;
+    moveY -= player.dirY * moveSpeed;
+  }
+  if (keysPressed['KeyA']) {
+    moveX -= player.planeX * moveSpeed;
+    moveY -= player.planeY * moveSpeed;
+  }
+  if (keysPressed['KeyD']) {
+    moveX += player.planeX * moveSpeed;
+    moveY += player.planeY * moveSpeed;
+  }
+
+  if (moveX !== 0 || moveY !== 0) {
+    walkTimer += dt * 10;
+    if (canWalk(player.x + moveX, player.y)) player.x += moveX;
+    if (canWalk(player.x, player.y + moveY)) player.y += moveY;
+  }
+
+  // 3. Update Entities & Tactical Doom-Style Enemy AI
+  for (let i = 0; i < entities.length; i++) {
+    const ent = entities[i];
+    if (!ent.active) continue;
+
+    // Handle Active Destruction / Explosion Animation
+    if (ent.isDying) {
+      ent.deathTimer += dt;
+      const progress = ent.deathTimer / ent.deathDuration;
+      const frame = Math.min(3, Math.floor(progress * 4));
+      ent.sprite = 'explode_' + frame;
+
+      // Boss multi-stage cascading explosions
+      if (ent.type === 'boss' && Math.random() < dt * 6.0) {
+        screenShake = 9.0;
+        sfx.play('enemyExplode');
+      }
+
+      if (progress >= 1.0) {
+        ent.active = false;
+        ent.isDying = false;
+        updateHUD();
+      }
+      continue;
+    }
+
+    const dx = player.x - ent.x;
+    const dy = player.y - ent.y;
+    const dist = Math.hypot(dx, dy);
+
+    // Pickups
+    if (ent.type === 'keyGold' || ent.type === 'keyCyan' || ent.type === 'medkit' || ent.type === 'ammo') {
+      if (dist < 0.85) {
+        if (ent.type === 'keyGold') {
+          player.keys.gold = true;
+          ent.active = false;
+          sfx.play('pickup');
+          showMessage("ACQUIRED GOLD SECURITY KEYCARD");
+        } else if (ent.type === 'keyCyan') {
+          player.keys.cyan = true;
+          ent.active = false;
+          sfx.play('pickup');
+          showMessage("ACQUIRED CYAN SECURITY KEYCARD");
+        } else if (ent.type === 'medkit' && player.hp < 100) {
+          player.hp = Math.min(100, player.hp + 40);
+          ent.active = false;
+          sfx.play('pickup');
+          showMessage("SHIELD MATRIX RESTORED (+40%)");
+        } else if (ent.type === 'ammo') {
+          player.ammo = Math.min(100, player.ammo + 30);
+          ent.active = false;
+          sfx.play('pickup');
+          showMessage("EMP CELLS RECHARGED (+30)");
+        }
+        updateHUD();
+      }
+      continue;
+    }
+
+    // Plasma Projectiles
+    if (ent.type === 'projectile') {
+      ent.x += ent.vx * dt;
+      ent.y += ent.vy * dt;
+      ent.life -= dt;
+      if (ent.life <= 0) {
+        ent.active = false;
+        continue;
+      }
+      const mx = Math.floor(ent.x);
+      const my = Math.floor(ent.y);
+      if (mx < 0 || mx >= MAP_SIZE || my < 0 || my >= MAP_SIZE) {
+        ent.active = false;
+        continue;
+      }
+      const t = mapGrid[my][mx];
+      if (t > 0) {
+        const d = doors.get(`${mx},${my}`);
+        if (!d || d.offset < 0.65) {
+          ent.active = false;
+          continue;
+        }
+      }
+      if (dist < 0.45) {
+        ent.active = false;
+        player.hp = Math.max(0, player.hp - ent.dmg);
+        flashColor = '#00e5ff';
+        flashAlpha = 0.5;
+        sfx.play('hurt');
+        updateHUD();
+        if (player.hp <= 0) endGame(false);
+      }
+      continue;
+    }
+
+    // Common combat timers
+    if (ent.hitFlash > 0) ent.hitFlash = Math.max(0, ent.hitFlash - dt);
+    if (ent.cooldown > 0) ent.cooldown = Math.max(0, ent.cooldown - dt);
+    if (ent.alertTimer > 0) ent.alertTimer = Math.max(0, ent.alertTimer - dt);
+
+    // Sight & Alert Tracking
+    const maxSightDist = ent.type === 'boss' ? 18.0 : (ent.type === 'turret' ? 13.0 : 12.0);
+    const hasLOS = (dist < maxSightDist && hasLineOfSight(ent.x, ent.y, player.x, player.y));
+
+    if (hasLOS) {
+      if (!ent.alerted) {
+        ent.alerted = true;
+        // Responsive reaction window before enemy begins aiming: 0.35s to 0.55s
+        ent.alertTimer = (ent.type === 'turret' ? 0.45 : 0.35) + Math.random() * 0.2;
+        sfx.play('alert');
+      }
+      ent.targetX = player.x;
+      ent.targetY = player.y;
+      ent.lastPlayerDirX = player.dirX;
+      ent.lastPlayerDirY = player.dirY;
+      ent.chaseTimer = 10.0;
+    } else if (ent.alerted) {
+      ent.chaseTimer -= dt;
+      if (ent.chaseTimer <= 0) {
+        ent.alerted = false;
+        ent.telegraph = false;
+      }
+    }
+
+    // Corner Pursuit / Labyrinth Hunting (Doom behavior)
+    if (ent.alerted && ent.type !== 'turret') {
+      const stopDist = ent.type === 'boss' ? 2.5 : (ent.sprite === 'guard' ? 2.0 : 1.1);
+      const needMove = !hasLOS || dist > stopDist;
+
+      if (needMove) {
+        let tdx = ent.targetX - ent.x;
+        let tdy = ent.targetY - ent.y;
+        let tdist = Math.hypot(tdx, tdy);
+
+        // If reached the corner where player broke LOS, aggressively step around the corner into the room!
+        if (tdist < 0.4 && !hasLOS && ent.lastPlayerDirX !== undefined) {
+          ent.targetX += ent.lastPlayerDirX * 1.8;
+          ent.targetY += ent.lastPlayerDirY * 1.8;
+          tdx = ent.targetX - ent.x;
+          tdy = ent.targetY - ent.y;
+          tdist = Math.hypot(tdx, tdy);
+        }
+
+        if (tdist > 0.15) {
+          const mSpeed = ent.speed * dt;
+          const stepX = (tdx / tdist) * mSpeed;
+          const stepY = (tdy / tdist) * mSpeed;
+
+          if (canWalk(ent.x + stepX, ent.y + stepY)) {
+            ent.x += stepX;
+            ent.y += stepY;
+          } else if (canWalk(ent.x + stepX, ent.y)) {
+            ent.x += stepX;
+          } else if (canWalk(ent.x, ent.y + stepY)) {
+            ent.y += stepY;
+          } else {
+            // Slide around 90-degree corners
+            if (Math.abs(tdx) > Math.abs(tdy)) {
+              const altY = Math.sign(tdy || 1) * mSpeed;
+              if (canWalk(ent.x, ent.y + altY)) ent.y += altY;
+            } else {
+              const altX = Math.sign(tdx || 1) * mSpeed;
+              if (canWalk(ent.x + altX, ent.y)) ent.x += altX;
+            }
+          }
+        }
+      }
+    }
+
+    // Attack Windup / Telegraphing & Execution
+    if (ent.telegraph) {
+      ent.aimTimer -= dt;
+      if (!hasLOS) {
+        // Player broke line-of-sight around a corner! Attack canceled/dodged!
+        ent.telegraph = false;
+        ent.cooldown = 0.45;
+      } else if (ent.aimTimer <= 0) {
+        ent.telegraph = false;
+
+        if (ent.type === 'turret') {
+          ent.cooldown = 1.35;
+          sfx.play('turretShoot');
+          entities.push({
+            x: ent.x, y: ent.y,
+            type: 'projectile', sprite: 'plasma',
+            vx: (dx / dist) * 4.8, vy: (dy / dist) * 4.8,
+            dmg: 16, life: 3.5, active: true
+          });
+        } else if (ent.type === 'boss') {
+          ent.cooldown = 1.1;
+          sfx.play('bossShoot');
+          const baseAng = Math.atan2(dy, dx);
+          for (const spread of [-0.15, 0.15]) {
+            const a = baseAng + spread;
+            entities.push({
+              x: ent.x, y: ent.y,
+              type: 'projectile', sprite: 'plasma',
+              vx: Math.cos(a) * 5.2, vy: Math.sin(a) * 5.2,
+              dmg: 18, life: 4.0, active: true
+            });
+          }
+        } else if (ent.sprite === 'enforcer') {
+          ent.cooldown = 1.35;
+          sfx.play('turretShoot');
+          const baseAng = Math.atan2(dy, dx);
+          for (const spread of [-0.08, 0.08]) {
+            const a = baseAng + spread;
+            entities.push({
+              x: ent.x, y: ent.y,
+              type: 'projectile', sprite: 'plasma',
+              vx: Math.cos(a) * 4.9, vy: Math.sin(a) * 4.9,
+              dmg: 16, life: 3.5, active: true
+            });
+          }
+        } else if (ent.sprite === 'crawler') {
+          ent.cooldown = 0.75;
+          player.hp = Math.max(0, player.hp - 8);
+          flashColor = '#00ffff';
+          flashAlpha = 0.4;
+          screenShake = 3.5;
+          sfx.play('hurt');
+          updateHUD();
+          if (player.hp <= 0) endGame(false);
+        } else if (ent.sprite === 'bombBot') {
+          destroyEnemy(ent);
+          player.hp = Math.max(0, player.hp - 35);
+          flashColor = '#ff2200';
+          flashAlpha = 0.7;
+          screenShake = 12.0;
+          sfx.play('hurt');
+          updateHUD();
+          if (player.hp <= 0) endGame(false);
+        } else if (ent.sprite === 'guard') {
+          ent.cooldown = 1.3;
+          sfx.play('turretShoot');
+          entities.push({
+            x: ent.x, y: ent.y,
+            type: 'projectile', sprite: 'plasma',
+            vx: (dx / dist) * 4.6, vy: (dy / dist) * 4.6,
+            dmg: 14, life: 3.0, active: true
+          });
+        } else if (ent.sprite === 'drone') {
+          ent.cooldown = 1.15;
+          player.hp = Math.max(0, player.hp - 14);
+          flashColor = '#ff0044';
+          flashAlpha = 0.5;
+          sfx.play('hurt');
+          updateHUD();
+          if (player.hp <= 0) endGame(false);
+        }
+      }
+    } else if (hasLOS && ent.alertTimer <= 0 && ent.cooldown <= 0) {
+      const attackRange = ent.type === 'boss' ? 16.0 : (ent.type === 'turret' ? 12.0 : (ent.sprite === 'enforcer' ? 11.0 : (ent.sprite === 'guard' ? 9.0 : (ent.sprite === 'bombBot' ? 1.25 : (ent.sprite === 'crawler' ? 0.95 : 2.8)))));
+      if (dist <= attackRange) {
+        ent.telegraph = true;
+        ent.aimTimer = ent.type === 'boss' ? 0.32 : (ent.type === 'turret' ? 0.38 : (ent.sprite === 'bombBot' ? 0.15 : (ent.sprite === 'crawler' ? 0.18 : 0.28)));
+        sfx.play('charge');
+      }
+    }
+  }
+}
+
+// ============================================================================
+// 8. DDA RAYCASTING & POLISHED GRAPHICS RENDERER
+// ============================================================================
+function render() {
+  // 1. Polished Textured Ceiling & Floor Gradient
+  for (let y = 0; y < SCREEN_H; y++) {
+    const isFloor = y > (SCREEN_H >> 1);
+    const distCenter = Math.abs(y - (SCREEN_H >> 1)) / (SCREEN_H >> 1);
+    const shade = Math.min(48, (distCenter * 48) | 0);
+    let r, g, b;
+    if (isFloor) {
+      // Dark steel decking with subtle panel seams
+      r = 14 + shade;
+      g = 18 + shade;
+      b = 24 + shade;
+      if ((y & 3) === 0) { r += 2; g += 3; b += 4; }
+    } else {
+      // Atmospheric conduit ceiling
+      r = 6 + (shade >> 1);
+      g = 9 + (shade >> 1);
+      b = 16 + (shade >> 1);
+    }
+    const col = packRGB(r, g, b);
+    const rowOffset = y * SCREEN_W;
+    buf32.fill(col, rowOffset, rowOffset + SCREEN_W);
+  }
+
+  // 2. DDA Wall Raycasting with Smooth Sliding Doors & Distance Fog
+  for (let x = 0; x < SCREEN_W; x++) {
+    const cameraX = 2 * x / SCREEN_W - 1;
+    const rayDirX = player.dirX + player.planeX * cameraX;
+    const rayDirY = player.dirY + player.planeY * cameraX;
+
+    let mapX = Math.floor(player.x);
+    let mapY = Math.floor(player.y);
+
+    const deltaDistX = rayDirX === 0 ? 1e30 : Math.abs(1 / rayDirX);
+    const deltaDistY = rayDirY === 0 ? 1e30 : Math.abs(1 / rayDirY);
+
+    let stepX, sideDistX, stepY, sideDistY;
+    if (rayDirX < 0) {
+      stepX = -1; sideDistX = (player.x - mapX) * deltaDistX;
+    } else {
+      stepX = 1; sideDistX = (mapX + 1.0 - player.x) * deltaDistX;
+    }
+    if (rayDirY < 0) {
+      stepY = -1; sideDistY = (player.y - mapY) * deltaDistY;
+    } else {
+      stepY = 1; sideDistY = (mapY + 1.0 - player.y) * deltaDistY;
+    }
+
+    let hit = 0, side = 0;
+    let perpWallDist = 0;
+    let wallX = 0;
+
+    while (hit === 0) {
+      if (sideDistX < sideDistY) {
+        sideDistX += deltaDistX; mapX += stepX; side = 0;
+      } else {
+        sideDistY += deltaDistY; mapY += stepY; side = 1;
+      }
+
+      if (mapX < 0 || mapX >= MAP_SIZE || mapY < 0 || mapY >= MAP_SIZE) {
+        hit = 1; perpWallDist = 20; wallX = 0; break;
+      }
+
+      const tile = mapGrid[mapY][mapX];
+      if (tile > 0) {
+        const door = doors.get(`${mapX},${mapY}`);
+        if (door) {
+          if (door.offset >= 1.0) continue;
+
+          if (door.isVertical) {
+            const distToSlab = (mapX + 0.5 - player.x) / rayDirX;
+            if (distToSlab > 0) {
+              const hitY = player.y + distToSlab * rayDirY;
+              if (Math.floor(hitY) === mapY) {
+                const u = hitY - mapY;
+                if (u >= door.offset) {
+                  hit = tile;
+                  side = 0;
+                  perpWallDist = distToSlab;
+                  wallX = u - door.offset;
+                  break;
+                }
+              }
+            }
+          } else {
+            const distToSlab = (mapY + 0.5 - player.y) / rayDirY;
+            if (distToSlab > 0) {
+              const hitX = player.x + distToSlab * rayDirX;
+              if (Math.floor(hitX) === mapX) {
+                const u = hitX - mapX;
+                if (u >= door.offset) {
+                  hit = tile;
+                  side = 1;
+                  perpWallDist = distToSlab;
+                  wallX = u - door.offset;
+                  break;
+                }
+              }
+            }
+          }
+          continue;
+        }
+
+        hit = tile;
+        perpWallDist = side === 0 ? (sideDistX - deltaDistX) : (sideDistY - deltaDistY);
+        wallX = side === 0 ? player.y + perpWallDist * rayDirY : player.x + perpWallDist * rayDirX;
+        wallX -= Math.floor(wallX);
+        break;
+      }
+    }
+
+    zBuffer[x] = perpWallDist;
+
+    const lineHeight = (SCREEN_H / perpWallDist) | 0;
+    let drawStart = ((-lineHeight) >> 1) + (SCREEN_H >> 1);
+    let drawEnd = (lineHeight >> 1) + (SCREEN_H >> 1);
+    if (drawStart < 0) drawStart = 0;
+    if (drawEnd >= SCREEN_H) drawEnd = SCREEN_H - 1;
+
+    let texX = (wallX * TEX_SIZE) | 0;
+    if ((side === 0 && rayDirX > 0) || (side === 1 && rayDirY < 0)) {
+      texX = TEX_SIZE - texX - 1;
+    }
+
+    const step = TEX_SIZE / lineHeight;
+    let texPos = (drawStart - (SCREEN_H >> 1) + (lineHeight >> 1)) * step;
+    const tex = textures[hit] || textures[1];
+    const sideFactor = side === 1 ? 0.74 : 1.0;
+
+    for (let y = drawStart; y <= drawEnd; y++) {
+      const texY = (texPos & (TEX_SIZE - 1));
+      texPos += step;
+      const color = tex[texY * TEX_SIZE + texX];
+      buf32[y * SCREEN_W + x] = applyFog(color, perpWallDist, sideFactor);
+    }
+  }
+
+  // 3. Sprite Projection & Depth Sorting
+  const activeEntities = entities.filter(e => e.active);
+  for (const e of activeEntities) {
+    e.distSq = (player.x - e.x) ** 2 + (player.y - e.y) ** 2;
+  }
+  activeEntities.sort((a, b) => b.distSq - a.distSq);
+
+  const invDet = 1.0 / (player.planeX * player.dirY - player.dirX * player.planeY);
+
+  for (const ent of activeEntities) {
+    const spriteX = ent.x - player.x;
+    const spriteY = ent.y - player.y;
+
+    const transformX = invDet * (player.dirY * spriteX - player.dirX * spriteY);
+    const transformY = invDet * (-player.planeY * spriteX + player.planeX * spriteY);
+    if (transformY <= 0.15) continue;
+
+    const spriteScreenX = ((SCREEN_W >> 1) * (1 + transformX / transformY)) | 0;
+    const scale = ent.type === 'boss' ? (ent.isDying ? 1.85 : 1.55) : (ent.isDying ? 1.35 : 1.0);
+    const spriteHeight = Math.abs((SCREEN_H / transformY * scale) | 0);
+    const spriteWidth = spriteHeight;
+
+    // Hovering bob for floating item pickups
+    let vOffset = 0;
+    if (ent.type === 'keyGold' || ent.type === 'keyCyan' || ent.type === 'medkit' || ent.type === 'ammo') {
+      vOffset = (Math.sin(walkTimer * 0.28 + ent.x * 3.5 + ent.y * 2.1) * (spriteHeight * 0.12)) | 0;
+    }
+
+    let drawStartY = ((-spriteHeight) >> 1) + (SCREEN_H >> 1) + vOffset;
+    let drawEndY = (spriteHeight >> 1) + (SCREEN_H >> 1) + vOffset;
+    if (drawStartY < 0) drawStartY = 0;
+    if (drawEndY >= SCREEN_H) drawEndY = SCREEN_H - 1;
+
+    let drawStartX = ((-spriteWidth) >> 1) + spriteScreenX;
+    let drawEndX = (spriteWidth >> 1) + spriteScreenX;
+    if (drawStartX < 0) drawStartX = 0;
+    if (drawEndX >= SCREEN_W) drawEndX = SCREEN_W - 1;
+
+    // Floor Drop Shadow under physical entities (anchors them to the 3D floor)
+    const shadowH = Math.max(2, (spriteHeight * 0.08) | 0);
+    const shadowW = (spriteWidth * 0.42) | 0;
+    const shadowY = Math.min(SCREEN_H - 1, ((SCREEN_H >> 1) + (spriteHeight >> 1) - (shadowH >> 1) + vOffset) | 0);
+    for (let sy = shadowY - shadowH; sy <= shadowY + shadowH; sy++) {
+      if (sy < (SCREEN_H >> 1) || sy >= SCREEN_H) continue;
+      for (let sx = spriteScreenX - shadowW; sx <= spriteScreenX + shadowW; sx++) {
+        if (sx < 0 || sx >= SCREEN_W || transformY >= zBuffer[sx]) continue;
+        const pIdx = sy * SCREEN_W + sx;
+        const c = buf32[pIdx];
+        const dr = ((c & 0xff) * 0.55) | 0;
+        const dg = (((c >> 8) & 0xff) * 0.55) | 0;
+        const db = (((c >> 16) & 0xff) * 0.55) | 0;
+        buf32[pIdx] = (255 << 24) | (db << 16) | (dg << 8) | dr;
+      }
+    }
+
+    const sprData = sprites[ent.sprite] || sprites['drone'];
+
+    for (let stripe = drawStartX; stripe < drawEndX; stripe++) {
+      if (transformY >= zBuffer[stripe]) continue;
+      const texX = (((stripe - ((-spriteWidth >> 1) + spriteScreenX)) * TEX_SIZE) / spriteWidth) | 0;
+
+      for (let y = drawStartY; y < drawEndY; y++) {
+        const d = y * 256 - SCREEN_H * 128 + spriteHeight * 128;
+        const texY = (((d * TEX_SIZE) / spriteHeight) / 256) | 0;
+        const col = sprData[(texY & 63) * TEX_SIZE + (texX & 63)];
+        if (col !== 0) {
+          if (ent.isDying) {
+            // Incandescent fire and blast radiance (bypasses fog for blinding explosion!)
+            buf32[y * SCREEN_W + stripe] = col;
+          } else if (ent.hitFlash > 0) {
+            buf32[y * SCREEN_W + stripe] = packRGB(255, 255, 255);
+          } else if (ent.telegraph) {
+            // High-voltage warning flare when about to attack!
+            buf32[y * SCREEN_W + stripe] = applyFog(col, transformY, 1.3) | packRGB(70, 25, 0);
+          } else {
+            buf32[y * SCREEN_W + stripe] = applyFog(col, transformY);
+          }
+        }
+      }
+    }
+  }
+
+  // Push 32-bit pixel buffer to Canvas
+  ctx.putImageData(imgData, 0, 0);
+
+  // 4. Overlays (3D Particles, Telegraph Warnings, Viewmodels, Reticle, Minimap, Boss Bar)
+  drawParticles(invDet);
+  drawTelegraphMarkers(activeEntities, invDet);
+  drawViewmodel();
+  drawMinimap();
+  drawBossHealth();
+
+  if (flashAlpha > 0) {
+    ctx.fillStyle = flashColor;
+    ctx.globalAlpha = flashAlpha;
+    ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+    ctx.globalAlpha = 1.0;
+  }
+
+  // Cinematic screen shake on explosions and heavy impacts
+  if (screenShake > 0) {
+    const sx = (Math.random() - 0.5) * screenShake * 1.5;
+    const sy = (Math.random() - 0.5) * screenShake * 1.5;
+    canvas.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
+  } else if (canvas.style.transform !== '') {
+    canvas.style.transform = '';
+  }
+}
+
+function drawParticles(invDet) {
+  for (let i = 0; i < particles.length; i++) {
+    const p = particles[i];
+    const sx = p.x - player.x;
+    const sy = p.y - player.y;
+    const ty = invDet * (-player.planeY * sx + player.planeX * sy);
+    if (ty <= 0.12) continue;
+    const tx = invDet * (player.dirY * sx - player.dirX * sy);
+    const scrX = ((SCREEN_W >> 1) * (1 + tx / ty)) | 0;
+    if (scrX < 0 || scrX >= SCREEN_W || ty >= zBuffer[scrX]) continue;
+
+    const sprH = Math.abs((SCREEN_H / ty) | 0);
+    const scrY = ((SCREEN_H >> 1) - (p.z - 0.5) * sprH) | 0;
+    if (scrY < 0 || scrY >= SCREEN_H) continue;
+
+    const alpha = Math.max(0.2, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = alpha;
+    const sz = Math.max(1, (p.size / Math.sqrt(ty)) | 0);
+    ctx.fillRect(scrX - (sz >> 1), scrY - (sz >> 1), sz, sz);
+  }
+  ctx.globalAlpha = 1.0;
+}
+
+function drawTelegraphMarkers(activeEntities, invDet) {
+  ctx.font = 'bold 10px monospace';
+  ctx.textAlign = 'center';
+  for (const ent of activeEntities) {
+    if (!ent.telegraph) continue;
+    const sx = ent.x - player.x;
+    const sy = ent.y - player.y;
+    const ty = invDet * (-player.planeY * sx + player.planeX * sy);
+    if (ty <= 0.2) continue;
+    const tx = invDet * (player.dirY * sx - player.dirX * sy);
+    const scrX = ((SCREEN_W >> 1) * (1 + tx / ty)) | 0;
+    if (scrX < 4 || scrX >= SCREEN_W - 4 || ty >= zBuffer[scrX]) continue;
+
+    const sprH = Math.abs((SCREEN_H / ty) | 0);
+    const topY = Math.max(12, (SCREEN_H >> 1) - (sprH >> 1) - 6);
+
+    ctx.fillStyle = '#ffcc00';
+    ctx.fillText('▲ AIMING', scrX, topY);
+  }
+}
+
+function drawViewmodel() {
+  const bobX = Math.cos(walkTimer) * 4;
+  const bobY = Math.abs(Math.sin(walkTimer)) * 4 + player.recoil;
+  const wx = (SCREEN_W >> 1) + bobX;
+  const wy = SCREEN_H + bobY;
+
+  // Combat Gloves holding the weapon chassis
+  ctx.fillStyle = '#141a24';
+  ctx.fillRect(wx - 36, wy - 18, 16, 26); // Left hand
+  ctx.fillRect(wx + 20, wy - 20, 18, 28); // Right hand
+
+  // Muzzle Flash lighting with radiant starburst
+  if (player.recoil > 4) {
+    const flashCol = player.weapon === 1 ? '#00ffff' : (player.weapon === 2 ? '#ffd700' : '#d500f9');
+    ctx.fillStyle = flashCol;
+    ctx.shadowColor = flashCol;
+    ctx.shadowBlur = 18;
+    // Central radiant blast
+    ctx.beginPath();
+    ctx.arc(wx, wy - 44, player.weapon === 2 ? 20 : 14, 0, Math.PI * 2);
+    ctx.fill();
+    // Starburst spikes
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(wx, wy - 44, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  // Weapon Chassis
+  if (player.weapon === 1) { // Pulse Blaster
+    ctx.fillStyle = '#161e27';
+    ctx.fillRect(wx - 18, wy - 38, 36, 42); // Receiver
+    ctx.fillStyle = '#2c3b4d';
+    ctx.fillRect(wx - 14, wy - 44, 28, 38); // Barrel housing
+    ctx.fillStyle = '#41556c';
+    ctx.fillRect(wx - 8, wy - 46, 16, 26); // Top slide
+    // Glowing cyan plasma power conduit
+    ctx.fillStyle = '#00e5ff';
+    ctx.fillRect(wx - 4, wy - 42, 8, 22);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(wx - 1.5, wy - 40, 3, 18);
+    // Cooling vent slits
+    ctx.fillStyle = '#0a0e14';
+    ctx.fillRect(wx - 11, wy - 30, 4, 12);
+    ctx.fillRect(wx + 7, wy - 30, 4, 12);
+  } else if (player.weapon === 2) { // Scatter EMP
+    ctx.fillStyle = '#181b22';
+    ctx.fillRect(wx - 24, wy - 36, 48, 42);
+    ctx.fillStyle = '#2d3540';
+    ctx.fillRect(wx - 18, wy - 44, 36, 38);
+    // Dual heavy barrels
+    ctx.fillStyle = '#0f131a';
+    ctx.fillRect(wx - 14, wy - 46, 11, 28);
+    ctx.fillRect(wx + 3, wy - 46, 11, 28);
+    // Golden capacitor energy cells
+    ctx.fillStyle = '#ffb300';
+    ctx.fillRect(wx - 11, wy - 38, 5, 16);
+    ctx.fillRect(wx + 6, wy - 38, 5, 16);
+    ctx.fillStyle = '#fff9c4';
+    ctx.fillRect(wx - 9, wy - 36, 2, 12);
+    ctx.fillRect(wx + 8, wy - 36, 2, 12);
+  } else { // Plasma Rifle
+    ctx.fillStyle = '#131822';
+    ctx.fillRect(wx - 20, wy - 44, 40, 48);
+    ctx.fillStyle = '#232b38';
+    ctx.fillRect(wx - 12, wy - 52, 24, 42);
+    // Dual magnetic accelerator rails
+    ctx.fillStyle = '#d500f9';
+    ctx.fillRect(wx - 10, wy - 50, 4, 34);
+    ctx.fillRect(wx + 6, wy - 50, 4, 34);
+    // Central hyper-velocity plasma beam chamber
+    ctx.fillStyle = '#00e5ff';
+    ctx.fillRect(wx - 4, wy - 48, 8, 30);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(wx - 1.5, wy - 46, 3, 24);
+  }
+
+  // Tactical Reticle (4-corner bracket with hit indicator)
+  const cx = SCREEN_W >> 1;
+  const cy = SCREEN_H >> 1;
+  if (hitMarkerTimer > 0) {
+    ctx.strokeStyle = '#ff3366';
+    ctx.lineWidth = 1.8;
+  } else {
+    ctx.strokeStyle = 'rgba(0, 255, 204, 0.7)';
+    ctx.lineWidth = 1;
+  }
+  // Brackets
+  ctx.beginPath();
+  ctx.moveTo(cx - 7, cy - 3); ctx.lineTo(cx - 7, cy - 7); ctx.lineTo(cx - 3, cy - 7);
+  ctx.moveTo(cx + 7, cy - 3); ctx.lineTo(cx + 7, cy - 7); ctx.lineTo(cx + 3, cy - 7);
+  ctx.moveTo(cx - 7, cy + 3); ctx.lineTo(cx - 7, cy + 7); ctx.lineTo(cx - 3, cy + 7);
+  ctx.moveTo(cx + 7, cy + 3); ctx.lineTo(cx + 7, cy + 7); ctx.lineTo(cx + 3, cy + 7);
+  ctx.stroke();
+
+  if (hitMarkerTimer > 0) {
+    // Red hit confirmation X
+    ctx.strokeStyle = '#ff1744';
+    ctx.beginPath();
+    ctx.moveTo(cx - 4, cy - 4); ctx.lineTo(cx + 4, cy + 4);
+    ctx.moveTo(cx + 4, cy - 4); ctx.lineTo(cx - 4, cy + 4);
+    ctx.stroke();
+  } else {
+    // Center Pip
+    ctx.fillStyle = 'rgba(0, 255, 204, 0.85)';
+    ctx.fillRect(cx - 1, cy - 1, 2, 2);
+  }
+}
+
+function drawBossHealth() {
+  const boss = entities.find(e => e.type === 'boss' && e.active);
+  if (!boss) return;
+
+  const barW = 150;
+  const barH = 7;
+  const barX = (SCREEN_W - barW) >> 1;
+  const barY = 12;
+
+  ctx.fillStyle = 'rgba(6, 8, 14, 0.78)';
+  ctx.fillRect(barX - 4, barY - 11, barW + 8, barH + 15);
+
+  ctx.font = 'bold 9px "Courier New", monospace';
+  ctx.fillStyle = '#ff3366';
+  ctx.textAlign = 'center';
+  const bossName = currentLevel >= 19 ? 'AEGIS PRIME // APEX OVERLORD' : 'SECTOR GUARDIAN // TITAN CORE';
+  ctx.fillText(bossName, SCREEN_W >> 1, barY - 2);
+
+  ctx.fillStyle = '#2b0c15';
+  ctx.fillRect(barX, barY, barW, barH);
+
+  const pct = Math.max(0, boss.hp / boss.maxHp);
+  ctx.fillStyle = '#ff0055';
+  ctx.fillRect(barX, barY, (barW * pct) | 0, barH);
+
+  ctx.strokeStyle = '#ff80aa';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(barX, barY, barW, barH);
+}
+
+function drawMinimap() {
+  const scale = 3;
+  const pad = 4;
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+  ctx.fillRect(pad, pad, MAP_SIZE * scale, MAP_SIZE * scale);
+
+  for (let y = 0; y < MAP_SIZE; y++) {
+    for (let x = 0; x < MAP_SIZE; x++) {
+      const t = mapGrid[y][x];
+      if (t > 0) {
+        if (t === 5) ctx.fillStyle = '#ffd700';
+        else if (t === 6) ctx.fillStyle = '#00e5ff';
+        else if (t === 8) ctx.fillStyle = '#00ff66';
+        else if (t === 4) {
+          const d = doors.get(`${x},${y}`);
+          ctx.fillStyle = (d && d.offset > 0.7) ? '#104d44' : '#26a69a';
+        } else if (t === 7) {
+          const d = doors.get(`${x},${y}`);
+          ctx.fillStyle = (d && d.offset > 0.7) ? '#152535' : '#546e7a';
+        } else {
+          ctx.fillStyle = '#425662';
+        }
+        ctx.fillRect(pad + x * scale, pad + y * scale, scale, scale);
+      }
+    }
+  }
+
+  // Draw nearby entities on radar
+  for (const ent of entities) {
+    if (!ent.active) continue;
+    const ex = pad + ent.x * scale;
+    const ey = pad + ent.y * scale;
+    if (ent.type === 'boss') {
+      ctx.fillStyle = '#ff0055';
+      ctx.fillRect(ex - 1, ey - 1, 3, 3);
+    } else if (ent.type === 'turret' || ent.type === 'enemy') {
+      ctx.fillStyle = ent.alerted ? '#ff3333' : '#aa4444';
+      ctx.fillRect(ex, ey, 1, 1);
+    } else if (ent.type === 'keyGold' || ent.type === 'keyCyan') {
+      ctx.fillStyle = '#ffff00';
+      ctx.fillRect(ex, ey, 1, 1);
+    }
+  }
+
+  // Player Dot & Direction Ray
+  const px = pad + player.x * scale;
+  const py = pad + player.y * scale;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(px - 1, py - 1, 2, 2);
+  ctx.strokeStyle = '#00ffcc';
+  ctx.beginPath();
+  ctx.moveTo(px, py);
+  ctx.lineTo(px + player.dirX * 5, py + player.dirY * 5);
+  ctx.stroke();
+}
+
+// ============================================================================
+// 9. HUD, PROGRESSION & STATE MANAGEMENT
+// ============================================================================
+function updateHUD() {
+  document.getElementById('hud-level').textContent = `${String(currentLevel + 1).padStart(2, '0')}/${String(LEVELS.length).padStart(2, '0')}`;
+  
+  // Health gauge, percentage & 5-heart pips
+  const hpElem = document.getElementById('hud-hp');
+  const hpBar = document.getElementById('hud-hp-bar');
+  const heartsContainer = document.getElementById('hud-hearts');
+  if (hpElem) {
+    hpElem.textContent = player.hp + '%';
+    hpElem.style.color = player.hp > 60 ? '#00ffcc' : (player.hp > 30 ? '#ffd700' : '#ff1744');
+  }
+  if (hpBar) {
+    hpBar.style.width = Math.max(0, Math.min(100, player.hp)) + '%';
+    hpBar.className = 'hud-gauge-fill ' + (player.hp > 60 ? 'hp-healthy' : (player.hp > 30 ? 'hp-warning' : 'hp-danger'));
+  }
+  if (heartsContainer) {
+    const totalHearts = 5;
+    const hpPerHeart = 20;
+    let heartHtml = '';
+    for (let i = 0; i < totalHearts; i++) {
+      const heartThreshold = (i + 1) * hpPerHeart;
+      const isCritical = player.hp <= 20;
+      if (player.hp >= heartThreshold) {
+        heartHtml += `<span class="heart-pip heart-full ${isCritical ? 'heart-pulse' : ''}">❤️</span>`;
+      } else if (player.hp >= heartThreshold - 10) {
+        heartHtml += `<span class="heart-pip heart-half ${isCritical ? 'heart-pulse' : ''}">💖</span>`;
+      } else {
+        heartHtml += `<span class="heart-pip heart-empty">🖤</span>`;
+      }
+    }
+    heartsContainer.innerHTML = heartHtml;
+  }
+
+  // Ammo gauge & numerical readout
+  const ammoElem = document.getElementById('hud-ammo');
+  const ammoBar = document.getElementById('hud-ammo-bar');
+  if (ammoElem) ammoElem.textContent = player.ammo;
+  if (ammoBar) {
+    const ammoPct = Math.min(100, (player.ammo / 100) * 100);
+    ammoBar.style.width = Math.max(0, ammoPct) + '%';
+  }
+
+  // Active weapon badge & title
+  const weap = WEAPONS[player.weapon];
+  const weapNameElem = document.getElementById('hud-weap');
+  const weapPipElem = document.getElementById('weap-pip');
+  if (weapNameElem) weapNameElem.textContent = weap.name;
+  if (weapPipElem) {
+    weapPipElem.textContent = player.weapon;
+    weapPipElem.style.background = player.weapon === 1 ? '#00ffcc' : (player.weapon === 2 ? '#ffd700' : '#d500f9');
+  }
+
+  // Clearance keys badges
+  document.getElementById('key-g').className = 'key-badge' + (player.keys.gold ? ' key-gold' : '');
+  document.getElementById('key-c').className = 'key-badge' + (player.keys.cyan ? ' key-cyan' : '');
+
+  // Threat radar rogues count
+  const remaining = entities.filter(e => e.active && (e.type === 'enemy' || e.type === 'turret' || e.type === 'boss')).length;
+  document.getElementById('hud-enemies').textContent = remaining;
+}
+
+function showOverlay(titleText, descHtml, btnText, onAction) {
+  gameRunning = false;
+  if (document.pointerLockElement === canvas) document.exitPointerLock();
+
+  const overlay = document.getElementById('overlay');
+  const title = document.getElementById('overlay-title');
+  const desc = document.getElementById('overlay-desc');
+  const btn = document.getElementById('start-btn');
+  const controls = document.querySelector('.controls-grid');
+
+  overlay.style.display = 'flex';
+  if (controls) controls.style.display = 'none';
+
+  title.textContent = titleText;
+  title.style.color = titleText.includes('LOST') ? '#ff3366' : '#00ffcc';
+  desc.innerHTML = descHtml;
+  btn.textContent = btnText;
+
+  // Single direct onclick handler — guaranteed zero duplicate listeners or level reset glitches!
+  btn.onclick = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    btn.onclick = null;
+    overlay.style.display = 'none';
+    if (controls) controls.style.display = 'grid';
+    sfx.init();
+    sfx.resume();
+    onAction();
+    gameRunning = true;
+    canvas.requestPointerLock();
+  };
+}
+
+function transitionNextLevel() {
+  sfx.play('levelClear');
+  const nextLvl = currentLevel + 1;
+  const isFinal = (nextLvl >= LEVELS.length);
+
+  if (isFinal) {
+    endGame(true);
+    return;
+  }
+
+  const nextSecName = LEVELS[nextLvl].name;
+  const title = `SECTOR ${String(currentLevel + 1).padStart(2, '0')} SECURED`;
+  const desc = `Security bulkheads disengaged. Elevator online.<br><br><strong>TRANSIT DIRECTIVE:</strong> Descending to <em>${nextSecName}</em>.<br>Shield matrix restored (+40%). EMP cell reserves replenished (+25).`;
+  const btnText = `ENTER SECTOR ${String(nextLvl + 1).padStart(2, '0')}`;
+
+  showOverlay(title, desc, btnText, () => {
+    initLevel(nextLvl, true);
+    showMessage(`ENTERED ${nextSecName}`);
+  });
+}
+
+function endGame(victory) {
+  sfx.stopMusic();
+  if (victory) {
+    sfx.play('levelClear');
+    const title = "AEGIS VAULT SECURED // ALL 20 SECTORS CLEARED";
+    const desc = `<strong>CAMPAIGN VICTORY</strong><br><br>All 20 rogue security sectors stabilized. The Apex Overlord core has been neutralized.<br><br>FINAL SHIELD INTEGRITY: <strong>${player.hp}%</strong><br>REMAINING EMP CELLS: <strong>${player.ammo}</strong>`;
+    showOverlay(title, desc, "REBOOT SIMULATION", () => {
+      initLevel(0, false);
+      showMessage("SIMULATION REBOOTED // ENTER SECTOR 01");
+    });
+  } else {
+    sfx.play('hurt');
+    const title = "SIGNAL LOST // CRITICAL SHIELD COLLAPSE";
+    const desc = `Your combat chassis was neutralized in ${LEVELS[currentLevel].name}.<br>Re-initialize simulation to retry this sector.`;
+    showOverlay(title, desc, `RETRY SECTOR ${String(currentLevel + 1).padStart(2, '0')}`, () => {
+      initLevel(currentLevel, false);
+      showMessage(`RESTARTING ${LEVELS[currentLevel].name}`);
+    });
+  }
+}
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  if (gameRunning) {
+    update(dt);
+    render();
+  }
+  requestAnimationFrame(loop);
+}
+
+generateAssets();
+initLevel(0, false);
+render();
+requestAnimationFrame(loop);
+
+document.getElementById('start-btn').onclick = () => {
+  document.getElementById('start-btn').onclick = null;
+  sfx.init();
+  sfx.resume();
+  initLevel(0, false);
+  gameRunning = true;
+  document.getElementById('overlay').style.display = 'none';
+  canvas.requestPointerLock();
+  showMessage("LOCATE THE GOLD AND CYAN KEYCARDS");
+};
+</script>
+<audio id="bgm-player" src="audio/music.mp3" loop preload="none"></audio>
+</body>
+</html>
