@@ -2,7 +2,7 @@ import './ui/styles.css';
 import { BIOME_PALETTES } from './assets/textures';
 import { AegisGame } from './engine/game';
 import { CAMPAIGN_LEVELS } from './levels/campaign';
-import type { Difficulty, GameMode, WeaponId } from './types';
+import type { Difficulty, GameMode, MusicMode, WeaponId } from './types';
 
 function byId<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -140,7 +140,7 @@ const game = new AegisGame(worldCanvas, hudCanvas, {
       `;
     }
   },
-  onHudUpdate: ({ level, player, stats, remainingHostiles, musicActive }) => {
+  onHudUpdate: ({ level, player, stats, remainingHostiles, musicActive, musicMode }) => {
     const hpEl = byId<HTMLElement>('hud-hp-val');
     const hpBar = byId<HTMLElement>('hud-hp-bar');
     hpEl.textContent = `${player.hp}%`;
@@ -187,6 +187,14 @@ const game = new AegisGame(worldCanvas, hudCanvas, {
     byId<HTMLElement>('hud-btn-music').textContent = musicActive
       ? 'BGM: ON'
       : 'BGM: OFF';
+    const trackNames: Record<MusicMode, string> = {
+      metal: 'METAL',
+      cheerful: 'CHEERFUL',
+      synth: 'SYNTH',
+      custom: 'CUSTOM',
+    };
+    byId<HTMLElement>('hud-btn-track').textContent = trackNames[musicMode];
+    syncTrackButtons(musicMode);
   },
 });
 
@@ -240,6 +248,12 @@ function renderSectorSelect(): void {
   }
 }
 
+function syncTrackButtons(mode: MusicMode): void {
+  document.querySelectorAll<HTMLButtonElement>('.track-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.track === mode);
+  });
+}
+
 function populateSettingsInputs(): void {
   const s = game.save.settings;
   const sens = byId<HTMLInputElement>('set-sens');
@@ -263,7 +277,18 @@ function populateSettingsInputs(): void {
   minimap.checked = s.showMinimap;
   scanlines.checked = s.scanlines;
   scanlineLayer.classList.toggle('off', !s.scanlines);
+  syncTrackButtons(s.musicMode);
 }
+
+// Soundtrack buttons (synchronized across Title + Settings)
+document.querySelectorAll<HTMLButtonElement>('.track-btn').forEach((btn) => {
+  const mode = btn.dataset.track as MusicMode;
+  btn.onclick = () => {
+    game.setMusicMode(mode);
+    syncTrackButtons(mode);
+    game.sfx.play('uiClick');
+  };
+});
 
 // Difficulty buttons
 document.querySelectorAll<HTMLButtonElement>('.diff-btn').forEach((btn) => {
@@ -368,6 +393,7 @@ byId<HTMLInputElement>('set-custom-bgm').onchange = (e) => {
   const file = (e.target as HTMLInputElement).files?.[0];
   if (file) {
     game.sfx.loadCustomTrack(file);
+    syncTrackButtons('custom');
     showBanner(`CUSTOM TRACK LOADED: ${file.name}`, 'good');
   }
 };
@@ -376,6 +402,7 @@ byId<HTMLInputElement>('set-custom-bgm').onchange = (e) => {
 document.querySelectorAll<HTMLButtonElement>('.weap-slot').forEach((btn) => {
   btn.onclick = () => game.selectWeapon(Number(btn.dataset.weapon) as WeaponId);
 });
+byId<HTMLButtonElement>('hud-btn-track').onclick = () => game.cycleMusicMode();
 byId<HTMLButtonElement>('hud-btn-music').onclick = () => game.toggleMusic();
 byId<HTMLButtonElement>('hud-btn-pause').onclick = () => {
   if (game.mode === 'playing') game.pauseGame();

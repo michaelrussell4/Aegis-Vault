@@ -12,7 +12,7 @@ A fast, kid-friendly retro 3D raycaster FPS built in TypeScript + HTML5 Canvas w
   - **Ep IV — Apex Citadel** (`S10`–`S12`, Boss: *Aegis Overlord*)
 - **Arsenal & Mobility**: Infinite-backup **Pulse Blaster**, **Arc Scattergun**, rapid projectile **Plasma Repeater**, piercing **Rail Disruptor**, plus directional **Energy Dash (`Shift`)**.
 - **Fog-of-War Mini-Radar & Full Automap (`Tab`)**: Explores labyrinths dynamically, tracks Gold/Cyan locks and discovered secrets, and grades each run (`S/A/B/C`) against Par Times.
-- **Procedural Web Audio Sequencer & Layered SFX**: 4 distinct biome synth compositions with a boss intensity layer and per-channel volume controls.
+- **Three Built-In Soundtracks + Layered SFX**: Defaults to a high-energy **Metal** theme (`metal.mp3`), with a cheerful upbeat alternate (`cheerful.mp3`), a 4-biome **Retro Synth** sequencer option (`N` hotkey or HUD/Title/Settings toggle), and custom track upload.
 
 ## Controls
 

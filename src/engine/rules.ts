@@ -225,6 +225,7 @@ export const DEFAULT_SAVE: SaveData = {
   records: {},
   settings: {
     difficulty: 'agent',
+    musicMode: 'metal',
     sensitivity: 1.0,
     masterVolume: 0.8,
     musicVolume: 0.45,
@@ -240,12 +241,18 @@ export function loadSaveData(): SaveData {
     const raw = window.localStorage.getItem(SAVE_STORAGE_KEY);
     if (!raw) return structuredClone(DEFAULT_SAVE);
     const parsed = JSON.parse(raw) as Partial<SaveData>;
+    const rawMode = parsed.settings?.musicMode;
+    const validMode =
+      rawMode === 'metal' || rawMode === 'cheerful' || rawMode === 'synth'
+        ? rawMode
+        : DEFAULT_SAVE.settings.musicMode;
     return {
       unlockedLevelIdx: Math.max(0, Math.min(11, parsed.unlockedLevelIdx ?? 0)),
       records: parsed.records ?? {},
       settings: {
         ...DEFAULT_SAVE.settings,
         ...(parsed.settings ?? {}),
+        musicMode: validMode,
       },
     };
   } catch {

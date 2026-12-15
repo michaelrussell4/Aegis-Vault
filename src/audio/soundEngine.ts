@@ -1,4 +1,9 @@
-import type { BiomeId } from '../types';
+import type { BiomeId, MusicMode } from '../types';
+
+const BUILTIN_TRACK_URLS: Record<'metal' | 'cheerful', string> = {
+  metal: './audio/metal.mp3',
+  cheerful: './audio/cheerful.mp3',
+};
 
 export type SfxName =
   | 'pulse'
@@ -129,12 +134,15 @@ export class SoundEngine {
   private currentBiome: BiomeId = 'vault';
   private bossIntensity = false;
   private musicMuted = false;
+  private musicMode: MusicMode = 'metal';
+  private musicPlaying = false;
 
   private masterVol = 0.8;
   private musicVol = 0.45;
   private sfxVol = 0.7;
 
-  private customAudio: HTMLAudioElement | null = null;
+  private trackAudio: HTMLAudioElement | null = null;
+  private loadedTrackUrl = '';
   private customUrl: string | null = null;
 
   init(): void {
@@ -199,17 +207,44 @@ export class SoundEngine {
       0.03
     );
     this.sfxGain.gain.setTargetAtTime(this.sfxVol * 0.72, t, 0.02);
-    if (this.customAudio) {
-      this.customAudio.volume = this.musicMuted ? 0 : this.masterVol * this.musicVol;
+    if (this.trackAudio) {
+      this.trackAudio.volume = this.musicMuted
+        ? 0
+        : Math.min(1, this.masterVol * this.musicVol * 0.9);
     }
+  }
+
+  getMusicMode(): MusicMode {
+    return this.musicMode;
+  }
+
+  setMusicMode(mode: MusicMode): void {
+    if (mode === 'custom' && !this.customUrl) {
+      mode = 'metal';
+    }
+    this.musicMode = mode;
+    if (this.musicPlaying) {
+      this.startMusic(this.currentBiome, this.bossIntensity);
+    }
+  }
+
+  cycleBuiltInMusicMode(): MusicMode {
+    const order: MusicMode[] = ['metal', 'cheerful', 'synth'];
+    const idx = order.indexOf(this.musicMode);
+    const next = order[(idx + 1) % order.length];
+    this.setMusicMode(next);
+    return next;
   }
 
   toggleMusicMute(): boolean {
     this.musicMuted = !this.musicMuted;
     this.applyVolumes();
-    if (this.customAudio) {
-      if (this.musicMuted) this.customAudio.pause();
-      else this.customAudio.play().catch(() => {});
+    if (this.trackAudio) {
+      if (this.musicMuted || !this.musicPlaying || this.musicMode === 'synth') {
+        this.trackAudio.pause();
+      } else {
+        this.trackAudio.play().catch(() => {});
+      }
     }
     return !this.musicMuted;
   }
@@ -225,30 +260,49 @@ export class SoundEngine {
   loadCustomTrack(file: File): void {
     if (this.customUrl) URL.revokeObjectURL(this.customUrl);
     this.customUrl = URL.createObjectURL(file);
-    if (!this.customAudio) {
-      this.customAudio = new Audio();
-      this.customAudio.loop = true;
-    }
-    this.customAudio.src = this.customUrl;
-    this.applyVolumes();
-    if (!this.musicMuted) {
-      this.stopMusic();
-      this.customAudio.play().catch(() => {});
-    }
+    this.setMusicMode('custom');
+  }
+
+  private getAudioTrackUrl(mode: MusicMode): string | null {
+    if (mode === 'metal' || mode === 'cheerful') return BUILTIN_TRACK_URLS[mode];
+    if (mode === 'custom' && this.customUrl) return this.customUrl;
+    return null;
   }
 
   startMusic(biome: BiomeId, bossActive = false): void {
     this.init();
     this.currentBiome = biome;
     this.bossIntensity = bossActive;
+    this.musicPlaying = true;
 
-    if (this.customAudio && this.customUrl) {
-      if (!this.musicMuted) this.customAudio.play().catch(() => {});
+    const url = this.getAudioTrackUrl(this.musicMode);
+    if (url) {
+      // Stop procedural synth scheduler when using MP3/custom track
+      if (this.schedulerTimer !== null) {
+        clearInterval(this.schedulerTimer);
+        this.schedulerTimer = null;
+      }
+      if (!this.trackAudio) {
+        this.trackAudio = new Audio();
+        this.trackAudio.loop = true;
+      }
+      if (this.loadedTrackUrl !== url) {
+        this.loadedTrackUrl = url;
+        this.trackAudio.src = url;
+        this.trackAudio.currentTime = 0;
+      }
+      this.applyVolumes();
+      if (!this.musicMuted) {
+        this.trackAudio.play().catch(() => {});
+      }
       return;
     }
 
-    if (this.schedulerTimer !== null) return;
-    if (!this.ctx) return;
+    // Procedural retro chiptune/synth mode
+    if (this.trackAudio) {
+      this.trackAudio.pause();
+    }
+    if (this.schedulerTimer !== null || !this.ctx) return;
 
     this.currentStep = 0;
     this.nextNoteTime = this.ctx.currentTime + 0.05;
@@ -256,12 +310,13 @@ export class SoundEngine {
   }
 
   stopMusic(): void {
+    this.musicPlaying = false;
     if (this.schedulerTimer !== null) {
       clearInterval(this.schedulerTimer);
       this.schedulerTimer = null;
     }
-    if (this.customAudio) {
-      this.customAudio.pause();
+    if (this.trackAudio) {
+      this.trackAudio.pause();
     }
   }
 

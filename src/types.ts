@@ -251,8 +251,11 @@ export type GameMode =
   | 'victory'
   | 'gameover';
 
+export type MusicMode = 'metal' | 'cheerful' | 'synth' | 'custom';
+
 export interface GameSettings {
   difficulty: Difficulty;
+  musicMode: MusicMode;
   sensitivity: number;
   masterVolume: number;
   musicVolume: number;

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { generateAllSprites } from '../src/assets/sprites';
 import { generateAllBiomeTextures, TEX_SIZE } from '../src/assets/textures';
+import { SoundEngine } from '../src/audio/soundEngine';
 import { castRayDDA } from '../src/engine/raycaster';
 import {
   computeSectorRank,
+  DEFAULT_SAVE,
   DIFFICULTY_TABLE,
   ENEMY_STATS,
   WEAPONS,
@@ -147,5 +149,16 @@ describe('Aegis Vault Raycaster & Simulation Rules', () => {
     for (const exp of ['explode_0', 'explode_1', 'explode_2', 'explode_3'] as const) {
       expect(sprites[exp].some((px) => px !== 0)).toBe(true);
     }
+  });
+
+  it('defaults soundtrack to metal and cycles cleanly across metal, cheerful, and synth', () => {
+    expect(DEFAULT_SAVE.settings.musicMode).toBe('metal');
+    const engine = new SoundEngine();
+    expect(engine.getMusicMode()).toBe('metal');
+    expect(engine.cycleBuiltInMusicMode()).toBe('cheerful');
+    expect(engine.cycleBuiltInMusicMode()).toBe('synth');
+    expect(engine.cycleBuiltInMusicMode()).toBe('metal');
+    engine.setMusicMode('cheerful');
+    expect(engine.getMusicMode()).toBe('cheerful');
   });
 });

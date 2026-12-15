@@ -217,7 +217,59 @@ body {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
-  margin-bottom: 18px;
+  margin-bottom: 12px;
+}
+
+.soundtrack-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  margin-bottom: 14px;
+  border-radius: 8px;
+  background: rgba(15, 24, 38, 0.72);
+  border: 1px solid var(--border-dim);
+}
+
+.soundtrack-label {
+  font-family: ui-monospace, 'Cascadia Mono', 'Consolas', monospace;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--text-dim);
+}
+
+.soundtrack-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.track-btn {
+  padding: 5px 11px;
+  border-radius: 5px;
+  background: rgba(18, 29, 46, 0.9);
+  border: 1px solid var(--border-dim);
+  color: var(--text-dim);
+  font-family: ui-monospace, 'Cascadia Mono', 'Consolas', monospace;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.track-btn:hover {
+  border-color: rgba(0, 245, 212, 0.45);
+  color: var(--text);
+}
+
+.track-btn.active {
+  background: rgba(0, 245, 212, 0.14);
+  border-color: var(--cyan);
+  color: var(--cyan);
+  box-shadow: 0 0 12px rgba(0, 245, 212, 0.18);
 }
 
 .diff-btn {

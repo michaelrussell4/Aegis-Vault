@@ -44,6 +44,15 @@
               </button>
             </div>
 
+            <div class="soundtrack-row" role="group" aria-label="Select Soundtrack">
+              <span class="soundtrack-label">SOUNDTRACK</span>
+              <div class="soundtrack-pills">
+                <button class="track-btn active" data-track="metal">METAL</button>
+                <button class="track-btn" data-track="cheerful">CHEERFUL</button>
+                <button class="track-btn" data-track="synth">RETRO SYNTH</button>
+              </div>
+            </div>
+
             <div class="hero-actions">
               <button id="btn-launch" class="btn btn-primary">LAUNCH CAMPAIGN</button>
               <button id="btn-sectors" class="btn btn-secondary">SECTOR SELECT (12)</button>
@@ -57,8 +66,8 @@
               <div><kbd>SHIFT</kbd> Energy Dash</div>
               <div><kbd>E</kbd> / <kbd>F</kbd> Doors &amp; Exit</div>
               <div><kbd>1–4</kbd> / <kbd>Q</kbd> Arsenal</div>
-              <div><kbd>TAB</kbd> Full Automap</div>
-              <div><kbd>P</kbd> / <kbd>ESC</kbd> Pause</div>
+              <div><kbd>TAB</kbd> Automap &middot; <kbd>N</kbd> Track</div>
+              <div><kbd>P</kbd> / <kbd>ESC</kbd> Pause &amp; Mute <kbd>M</kbd></div>
             </div>
           </div>
         </section>
@@ -105,6 +114,14 @@
             </div>
 
             <div class="settings-list">
+              <div class="setting-item">
+                <span>Soundtrack Mode</span>
+                <div class="soundtrack-pills">
+                  <button class="track-btn active" data-track="metal">METAL</button>
+                  <button class="track-btn" data-track="cheerful">CHEERFUL</button>
+                  <button class="track-btn" data-track="synth">RETRO SYNTH</button>
+                </div>
+              </div>
               <label class="setting-item">
                 <span>Mouse Sensitivity <strong id="val-sens">1.0x</strong></span>
                 <input id="set-sens" type="range" min="0.4" max="2.4" step="0.1" />
@@ -118,7 +135,7 @@
                 <input id="set-master" type="range" min="0" max="1" step="0.05" />
               </label>
               <label class="setting-item">
-                <span>Synth BGM Volume <strong id="val-music">45%</strong></span>
+                <span>Music Volume <strong id="val-music">45%</strong></span>
                 <input id="set-music" type="range" min="0" max="1" step="0.05" />
               </label>
               <label class="setting-item">
@@ -155,6 +172,15 @@
             </div>
             <p id="result-desc" class="result-desc"></p>
             <div id="result-stats" class="stats-grid"></div>
+            <div class="soundtrack-row" role="group" aria-label="Select Soundtrack">
+              <span class="soundtrack-label">SOUNDTRACK</span>
+              <div class="soundtrack-pills">
+                <button class="track-btn active" data-track="metal">METAL</button>
+                <button class="track-btn" data-track="cheerful">CHEERFUL</button>
+                <button class="track-btn" data-track="synth">RETRO SYNTH</button>
+              </div>
+            </div>
+
             <div class="hero-actions">
               <button id="btn-result-primary" class="btn btn-primary">NEXT SECTOR</button>
               <button id="btn-result-secondary" class="btn btn-secondary">RETRY SECTOR</button>
@@ -249,7 +275,8 @@
         </div>
 
         <div class="hud-block hud-quick">
-          <button id="hud-btn-music" class="quick-btn" title="Toggle Synth Music (M)">BGM: ON</button>
+          <button id="hud-btn-track" class="quick-btn" title="Switch Soundtrack (N)">METAL</button>
+          <button id="hud-btn-music" class="quick-btn" title="Toggle Music (M)">BGM: ON</button>
           <button id="hud-btn-pause" class="quick-btn" title="Pause Simulation (P)">PAUSE</button>
         </div>
       </footer>

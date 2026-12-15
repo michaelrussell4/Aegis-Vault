@@ -12,6 +12,7 @@ import type {
   GameMode,
   GameSettings,
   LevelDef,
+  MusicMode,
   Particle,
   PickupKind,
   PlayerState,
@@ -41,6 +42,7 @@ export interface GameUiCallbacks {
     stats: SectorRunStats;
     remainingHostiles: number;
     musicActive: boolean;
+    musicMode: MusicMode;
   }) => void;
   onModeChange: (
     mode: GameMode,
@@ -112,6 +114,7 @@ export class AegisGame {
       this.save.settings.musicVolume,
       this.save.settings.sfxVolume
     );
+    this.sfx.setMusicMode(this.save.settings.musicMode);
 
     this.loadLevel(0, false);
     this.mode = 'title';
@@ -150,6 +153,9 @@ export class AegisGame {
       this.save.settings.musicVolume,
       this.save.settings.sfxVolume
     );
+    if (partial.musicMode !== undefined) {
+      this.sfx.setMusicMode(partial.musicMode);
+    }
     if (partial.fovScale !== undefined && this.player) {
       this.applyCameraFov(this.save.settings.fovScale);
     }
@@ -229,11 +235,37 @@ export class AegisGame {
   public toggleMusic(): boolean {
     const active = this.sfx.toggleMusicMute();
     this.callbacks.onMessage(
-      active ? 'SYNTH TRACKS: ONLINE' : 'SYNTH TRACKS: MUTED',
+      active ? 'MUSIC: ONLINE' : 'MUSIC: MUTED',
       'info'
     );
     this.emitHud();
     return active;
+  }
+
+  public setMusicMode(mode: MusicMode): void {
+    this.updateSettings({ musicMode: mode });
+    const labels: Record<MusicMode, string> = {
+      metal: 'METAL',
+      cheerful: 'CHEERFUL',
+      synth: 'RETRO SYNTH',
+      custom: 'CUSTOM MP3',
+    };
+    this.callbacks.onMessage(`SOUNDTRACK: ${labels[mode]}`, 'good');
+    this.emitHud();
+  }
+
+  public cycleMusicMode(): MusicMode {
+    const next = this.sfx.cycleBuiltInMusicMode();
+    this.updateSettings({ musicMode: next });
+    const labels: Record<MusicMode, string> = {
+      metal: 'METAL',
+      cheerful: 'CHEERFUL',
+      synth: 'RETRO SYNTH',
+      custom: 'CUSTOM MP3',
+    };
+    this.callbacks.onMessage(`SOUNDTRACK: ${labels[next]}`, 'info');
+    this.emitHud();
+    return next;
   }
 
   public selectWeapon(id: WeaponId): void {
@@ -457,6 +489,7 @@ export class AegisGame {
       if (e.code === 'KeyQ') this.cycleWeapon(1);
       if (e.code === 'KeyE' || e.code === 'KeyF') this.interactFront();
       if (e.code === 'KeyM') this.toggleMusic();
+      if (e.code === 'KeyN') this.cycleMusicMode();
       if (e.code === 'Space') {
         e.preventDefault();
         this.tryFireWeapon();
@@ -1729,6 +1762,7 @@ export class AegisGame {
       stats: this.runStats,
       remainingHostiles,
       musicActive: this.sfx.isMusicActive(),
+      musicMode: this.sfx.getMusicMode(),
     });
   }
 
