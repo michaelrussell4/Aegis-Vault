@@ -1,0 +1,19 @@
+{
+  "name": "aegis-vault",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Kid-friendly retro 3D raycaster FPS across 12 unique labyrinthine sectors, 4 biomes, and 4 boss battles",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.8"
+  }
+}

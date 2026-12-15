@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#07111e"/>
+      <stop offset="100%" stop-color="#03070d"/>
+    </linearGradient>
+    <linearGradient id="shield" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#00f5d4"/>
+      <stop offset="100%" stop-color="#0088cc"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffe066"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <rect x="2" y="2" width="60" height="60" rx="12" fill="none" stroke="#00f5d4" stroke-opacity="0.3" stroke-width="1.5"/>
+  <path d="M32 9 L51 16 V31 C51 43.5 42.6 52.3 32 56 C21.4 52.3 13 43.5 13 31 V16 Z" fill="#0b1b2b" stroke="url(#shield)" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M32 14.5 L45.5 19.5 V30.5 C45.5 39.7 39.4 46.5 32 49.5 C24.6 46.5 18.5 39.7 18.5 30.5 V19.5 Z" fill="#091522" stroke="url(#gold)" stroke-width="1.4" stroke-opacity="0.75"/>
+  <circle cx="32" cy="31" r="8.5" fill="none" stroke="#00f5d4" stroke-width="2"/>
+  <circle cx="32" cy="31" r="3" fill="url(#gold)"/>
+  <path d="M32 18 V24 M32 38 V44 M19 31 H25 M39 31 H45" stroke="#00f5d4" stroke-width="2" stroke-linecap="round"/>
+</svg>
